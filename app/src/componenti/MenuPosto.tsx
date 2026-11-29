@@ -4,6 +4,7 @@ import { ErroreLetturaMenu, api } from "../api";
 import { aggiornaMenu, aggiungiFoto, leggiFoto, menuVuoto, nuovoId } from "../archivio";
 import { LATO_MENU, preparaFoto } from "../foto";
 import { unisci } from "../menu";
+import { ErrorePdf, leggiPdf, scaricaPdf } from "../pdf";
 import { formattaData, oggi } from "../formato";
 import type { Menu, Posto, VoceMenu } from "../tipi";
 import { Icona } from "./Icona";
@@ -18,9 +19,9 @@ interface Props {
 type Lavoro = { fase: "fermo" } | { fase: "in_corso"; p?: number; messaggio: string } | { fase: "errore"; messaggio: string; link?: string };
 
 const SPIEGAZIONI: Record<ErroreLetturaMenu["motivo"], string> = {
-  bloccato: "Questo sito non si lascia leggere dal telefono. Apri il menu, fai uno screenshot e caricalo con “Foto del menu”: le voci le leggo da lì.",
-  pdf: "Il menu è un PDF. Aprilo, fai uno screenshot per pagina e caricali con “Foto del menu”.",
-  vuoto: "In questa pagina non trovo le voci: forse il menu è un'immagine. Fai uno screenshot e caricalo con “Foto del menu”.",
+  bloccato: "Questo sito non si lascia leggere dal telefono. Apri il menu, fai uno screenshot e caricalo con “Foto o PDF”: le voci le leggo da lì.",
+  pdf: "Il PDF non si lascia scaricare dal telefono. Aprilo, scaricalo e caricalo con “Foto o PDF”.",
+  vuoto: "In questa pagina non trovo le voci: forse il menu è un'immagine. Fai uno screenshot e caricalo con “Foto o PDF”.",
   non_trovato: "Il link non porta a una pagina leggibile.",
   rete: "Niente connessione. Riprova quando c'è campo.",
 };
@@ -66,9 +67,47 @@ export function MenuPosto({ posto, onAggiornato, onApriFoto }: Props) {
     }
   };
 
+  /** PDF del menu: testo dalle pagine (o OCR se sono immagini), pagine salvate come foto del menu. */
+  const elaboraPdf = async (dati: ArrayBuffer, link?: string) => {
+    const avanza = (p: number, fase: string) => setLavoro({ fase: "in_corso", p, messaggio: `${fase}…` });
+    const pagine = await leggiPdf(dati, avanza);
+
+    avanza(0.9, "Salvo le pagine");
+    const pronte = [];
+    for (const pg of pagine) pronte.push(await preparaFoto(pg.immagine, undefined, { lato: LATO_MENU, qualita: 0.85 }));
+    onAggiornato(await aggiungiFoto(posto.id, pronte, "menu"));
+
+    let testo = pagine.flatMap((pg) => (pg.serveOcr ? [] : pg.righe)).join("\n");
+    const daLeggere = pagine.filter((pg) => pg.serveOcr).map((pg) => pg.immagine);
+    if (daLeggere.length) {
+      const { leggiTesto } = await import("../ocr");
+      testo += `\n${await leggiTesto(daLeggere, avanza)}`;
+    }
+    const lette = vociDaTesto(testo);
+    onAggiornato(await aggiornaMenu(posto.id, (m) => ({ ...m, voci: unisci(m.voci, lette), lettoIl: oggi(), link: link ?? m.link })));
+    setLavoro(
+      lette.length
+        ? { fase: "fermo" }
+        : { fase: "errore", messaggio: "Ho salvato le pagine del PDF ma non riesco a riconoscere le voci. Puoi scriverle a mano." },
+    );
+  };
+
   const caricaFoto = async (files: FileList | null, input: HTMLInputElement) => {
     if (!files?.length) return;
-    const elenco = [...files];
+    const tutti = [...files];
+    const pdf = tutti.filter((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name));
+    const elenco = tutti.filter((f) => !pdf.includes(f));
+    for (const f of pdf) {
+      try {
+        await elaboraPdf(await f.arrayBuffer());
+      } catch (e) {
+        setLavoro({ fase: "errore", messaggio: `Il PDF non si apre: ${(e as Error).message}` });
+      }
+    }
+    if (!elenco.length) {
+      input.value = "";
+      return;
+    }
     const pronte = [];
     const scartate: string[] = [];
     for (const [i, f] of elenco.entries()) {
@@ -95,16 +134,31 @@ export function MenuPosto({ posto, onAggiornato, onApriFoto }: Props) {
     const completo = /^https?:\/\//i.test(url) ? url : `https://${url}`;
     setErroreLink(undefined);
     setLavoro({ fase: "in_corso", messaggio: "Leggo il menu dal link…" });
-    try {
-      const letto = await api.menu(completo);
-      await aggiungiVoci(letto.voci, { link: completo });
+    const comePdf = async () => {
+      setLavoro({ fase: "in_corso", p: 0.01, messaggio: "Scarico il PDF…" });
+      await elaboraPdf(await scaricaPdf(completo), completo);
       setLinkAperto(false);
-      setLavoro({ fase: "fermo" });
+    };
+    try {
+      if (/\.pdf($|[?#])/i.test(completo)) {
+        await comePdf();
+        return;
+      }
+      try {
+        const letto = await api.menu(completo);
+        await aggiungiVoci(letto.voci, { link: completo });
+        setLinkAperto(false);
+        setLavoro({ fase: "fermo" });
+      } catch (err) {
+        if (err instanceof ErroreLetturaMenu && err.motivo === "pdf") await comePdf();
+        else throw err;
+      }
     } catch (err) {
       // Il link si salva comunque: almeno resta da aprire.
       await salva((m) => ({ ...m, link: completo }));
-      const motivo = err instanceof ErroreLetturaMenu ? err.motivo : "non_trovato";
-      setLavoro({ fase: "errore", messaggio: SPIEGAZIONI[motivo], link: completo });
+      const motivo = err instanceof ErroreLetturaMenu ? err.motivo : err instanceof ErrorePdf ? "pdf" : "non_trovato";
+      const messaggio = err instanceof ErrorePdf && err.message !== "bloccato" ? `${SPIEGAZIONI.pdf} (${err.message})` : SPIEGAZIONI[motivo];
+      setLavoro({ fase: "errore", messaggio, link: completo });
     }
   };
 
@@ -158,11 +212,15 @@ export function MenuPosto({ posto, onAggiornato, onApriFoto }: Props) {
         </div>
       )}
 
-      {vuoto && <p class="aiuto">Salva le voci del menu: restano qui anche se il menu online cambia. Poi spunta cosa avete preso.</p>}
+      {vuoto && (
+        <p class="aiuto">
+          Da una foto, da un PDF o da un link: le voci vengono salvate qui e restano anche se il menu online cambia. Poi spunti cosa avete preso.
+        </p>
+      )}
 
       <div class="menu-azioni">
         <label class="secondario" for="input-menu" role="button" tabIndex={0}>
-          <Icona nome="foto" dim={18} /> Foto del menu
+          <Icona nome="foto" dim={18} /> Foto o PDF
         </label>
         <button class="secondario" aria-expanded={linkAperto} onClick={() => setLinkAperto(!linkAperto)}>
           <Icona nome="link" dim={18} /> Da un link
@@ -171,7 +229,7 @@ export function MenuPosto({ posto, onAggiornato, onApriFoto }: Props) {
           id="input-menu"
           class="sr-only"
           type="file"
-          accept="image/*"
+          accept="image/*,application/pdf"
           multiple
           onChange={(e) => caricaFoto(e.currentTarget.files, e.currentTarget)}
         />
