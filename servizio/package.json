@@ -1,0 +1,21 @@
+{
+  "name": "cassetto-servizio",
+  "version": "0.1.0",
+  "description": "Servizio del Cassetto: Sono qui, ricerca per nome e lettura di link (Maps, TripAdvisor, Booking, TheFork, siti)",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "dev": "npm run build && node --env-file-if-exists=.env dist/server-node.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  }
+}

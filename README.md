@@ -1,0 +1,73 @@
+# Cassetto
+
+I posti che vivete: dove avete mangiato, dormito, cosa avete visto. Con foto, commento e voto, sulla mappa.
+
+**Sul telefono:** https://stefanopirone.github.io/mnemosyne/ → in Chrome (Android) menu ⋮ → "Aggiungi a schermata Home"; su iPhone, in Safari, Condividi → "Aggiungi alla schermata Home".
+
+```
+app/        l'app (Preact + Vite). Gira nel browser del telefono; si può impacchettare con Capacitor
+servizio/   logica per trovare i posti. Gira dentro l'app (OpenStreetMap) o come servizio con Google Places
+.github/    a ogni push su main: test, build e pubblicazione su GitHub Pages
+```
+
+## Come si usa
+
+- **Sono qui**: al tavolo, un tocco. L'app prende la posizione, propone i locali nel raggio di qualche decina di metri ordinati per distanza, tu scegli. La data della visita è già oggi.
+- **Aggiungi → Nome o link**, per un posto già visitato. Va bene il nome ("Trattoria da Gianni Bologna") oppure un link:
+  - Google Maps, con il pin preciso (i link brevi `maps.app.goo.gl` solo passando dal servizio);
+  - TripAdvisor, Booking, TheFork: nome (e su TripAdvisor città e tipo) presi dall'URL, senza leggere la pagina;
+  - il sito della struttura, passando dal servizio: nome e indirizzo dai dati strutturati (schema.org) o dal titolo.
+- **La scheda**: foto da fotocamera o galleria (ridotte a ~300 KB l'una, con miniatura), voto, data, il commento su un cartoncino a righe. Il commento si salva da solo mentre scrivi.
+- Lista con ricerca libera ("tortellini" trova anche nei commenti), filtri per categoria, "Più vicini", mappa.
+
+Tutto è salvato **sul telefono** (IndexedDB): l'app si apre e funziona anche senza campo; servono rete solo "Sono qui", la ricerca e la mappa. Ogni posto ha un id e una data di modifica, quindi è già pronto per sincronizzare i due telefoni in un secondo momento.
+
+## Come trova i posti
+
+- **Senza server (così è pubblicata ora)**: la logica di `servizio/` gira nel browser e interroga OpenStreetMap (Overpass per "Sono qui", Nominatim per i nomi). Gratis, nessuna chiave. Limiti: i link brevi di Maps (`maps.app.goo.gl`) e i siti delle strutture non si possono leggere dal browser; l'app chiede il nome e salva comunque il link nella scheda.
+- **Con il servizio**: imposta `VITE_SERVIZIO_URL` e l'app passa da lì. Con `GOOGLE_PLACES_API_KEY` i nomi dei locali sono più completi e i link brevi funzionano.
+
+## Provarla sul computer
+
+```bash
+cd app && npm install && npm run dev       # OpenStreetMap diretto, come la versione pubblicata
+npm run demo                               # posti inventati, nessuna rete
+```
+
+In modalità dimostrativa i posti proposti sono inventati; foto, commenti e archivio sono veri.
+
+## Con i posti veri
+
+```bash
+cd servizio && npm install
+cp .env.example .env          # GOOGLE_PLACES_API_KEY consigliata; senza, si usa OpenStreetMap
+npm test && npm run dev       # http://localhost:8787
+
+cd ../app && VITE_SERVIZIO_URL=/api npm run dev    # l'app usa il servizio locale tramite il proxy /api
+```
+
+Senza chiave Google il servizio usa OpenStreetMap (Nominatim per i nomi, Overpass per "Sono qui"): gratuito, ma meno completo sui locali.
+
+## Sul telefono (Capacitor)
+
+```bash
+cd servizio && npx wrangler deploy                 # dopo: npx wrangler secret put GOOGLE_PLACES_API_KEY / CASSETTO_TOKEN
+cd ../app && cp .env.example .env                  # VITE_SERVIZIO_URL = indirizzo del worker, VITE_CASSETTO_TOKEN = stesso token
+npm run build
+npx cap add ios && npx cap add android             # una volta sola (iOS richiede un Mac con Xcode)
+npx cap sync && npx cap open ios                   # oppure: npx cap open android
+```
+
+Permessi da aggiungere dopo `cap add`:
+
+- **iOS** (`ios/App/App/Info.plist`): `NSLocationWhenInUseUsageDescription` ("Per proporti i posti dove sei"), `NSCameraUsageDescription` e `NSPhotoLibraryUsageDescription` ("Per aggiungere foto ai posti").
+- **Android** (`android/app/src/main/AndroidManifest.xml`): `ACCESS_FINE_LOCATION` e `ACCESS_COARSE_LOCATION`.
+
+Il tasto indietro di Android funziona già: la navigazione usa la history.
+
+## Note
+
+- **Prima pubblicazione**: in Settings → Pages del repository, Source = "GitHub Actions". Poi ogni push su main aggiorna l'app.
+- **Mappa**: usa le tile di OpenStreetMap, che vanno bene per un uso personale leggero. Se le vedete bloccate dentro l'app, imposta `VITE_TILES_URL` con un fornitore che dà una chiave gratuita.
+- **Costi Google**: "Sono qui" e ogni ricerca sono una chiamata a Places. La field mask chiede solo i campi necessari (niente sito web, orari o recensioni), che sono quelli che costano di più.
+- **Prossimi passi possibili**: sincronizzazione tra i due telefoni, esportazione di backup, archivio su SQLite e file nativi con i plugin Capacitor (più robusto di IndexedDB quando il telefono è pieno).

@@ -1,0 +1,248 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import { api, eLinkBreve, inDemo, modo as modoRicerca, primoLink, sembraLink } from "../api";
+import { creaPosto, trovaPerPlaceId } from "../archivio";
+import { oggi } from "../formato";
+import { formattaDistanza, posizione, raggioPer, type Posizione } from "../geo";
+import type { Candidato, Posto } from "../tipi";
+import { Icona } from "./Icona";
+import { Linguetta } from "./Linguetta";
+
+export type Modo = "qui" | "nome";
+
+function dominio(link: string): string {
+  try {
+    return new URL(/^https?:\/\//i.test(link) ? link : `https://${link}`).hostname.replace(/^www\./, "");
+  } catch {
+    return link;
+  }
+}
+
+interface Props {
+  modo: Modo;
+  onCambiaModo: (m: Modo) => void;
+  onIndietro: () => void;
+  /** Posto creato (o già presente nel cassetto): si apre la sua scheda. */
+  onScelto: (posto: Posto, esistente: boolean) => void;
+}
+
+type Stato =
+  | { fase: "attesa" }
+  | { fase: "carico"; messaggio: string }
+  | { fase: "risultati"; candidati: Candidato[]; suggerimento?: string }
+  | { fase: "errore"; messaggio: string };
+
+export function Aggiungi({ modo, onCambiaModo, onIndietro, onScelto }: Props) {
+  const [stato, setStato] = useState<Stato>({ fase: "attesa" });
+  const [qui, setQui] = useState<Posizione>();
+  const [testo, setTesto] = useState("");
+  const [erroreCampo, setErroreCampo] = useState<string>();
+  const campo = useRef<HTMLInputElement>(null);
+  const linkUsato = useRef<string>();
+  /** Link da cui non si è ricavato il posto: resta da salvare nella scheda del posto che si sceglierà cercando per nome. */
+  const [linkInSospeso, setLinkInSospeso] = useState<string>();
+
+  const cercaQui = async () => {
+    setStato({ fase: "carico", messaggio: "Cerco dove sei…" });
+    try {
+      const p = await posizione();
+      setQui(p);
+      setStato({ fase: "carico", messaggio: "Cerco i posti intorno a te…" });
+      const r = await api.vicino(p, raggioPer(p.accuratezza));
+      setStato({ fase: "risultati", candidati: r.candidati });
+    } catch (e) {
+      setStato({ fase: "errore", messaggio: (e as Error).message });
+    }
+  };
+
+  useEffect(() => {
+    linkUsato.current = undefined;
+    setLinkInSospeso(undefined);
+    setStato({ fase: "attesa" });
+    if (modo === "qui") void cercaQui();
+    else setTimeout(() => campo.current?.focus(), 50);
+  }, [modo]);
+
+  const cercaNomeOLink = async (e?: Event) => {
+    e?.preventDefault();
+    const t = testo.trim();
+    if (t.length < 2) return setErroreCampo("Scrivi il nome del posto o incolla un link.");
+    setErroreCampo(undefined);
+    const link = sembraLink(t) ? primoLink(t) ?? t : undefined;
+    linkUsato.current = link ?? linkInSospeso;
+    setStato({ fase: "carico", messaggio: link ? "Leggo il link…" : "Cerco…" });
+    try {
+      const r = link ? await api.link(link) : await api.cerca(t);
+      if (link && r.candidati.length === 0) {
+        // Dal link non si ricava il posto: lo si tiene da parte e si chiede il nome.
+        setLinkInSospeso(link);
+        setTesto("");
+        setStato({
+          fase: "risultati",
+          candidati: [],
+          suggerimento: eLinkBreve(link)
+            ? "Nei link brevi di Maps il nome del posto non c'è. Scrivi il nome qui sopra: il link resta salvato nella scheda."
+            : "Da questo link non ricavo il posto. Scrivi il nome qui sopra: il link resta salvato nella scheda.",
+        });
+        campo.current?.focus();
+        return;
+      }
+      setStato({ fase: "risultati", candidati: r.candidati });
+    } catch (err) {
+      setStato({ fase: "errore", messaggio: (err as Error).message });
+    }
+  };
+
+  const scegli = async (c: Candidato) => {
+    if (c.fonte === "google") {
+      const gia = await trovaPerPlaceId(c.id);
+      if (gia) return onScelto(gia, true);
+    }
+    const posto = await creaPosto({
+      nome: c.nome,
+      indirizzo: c.indirizzo,
+      lat: c.lat,
+      lng: c.lng,
+      categoria: c.categoria,
+      tipo: c.tipo,
+      placeId: c.fonte === "google" ? c.id : undefined,
+      mapsUrl: c.mapsUrl,
+      link: linkUsato.current,
+      // "Sono qui" vuol dire oggi; un posto aggiunto dopo ha la data da scegliere.
+      visitatoIl: modo === "qui" ? oggi() : undefined,
+    });
+    onScelto(posto, false);
+  };
+
+  const aMano = async () => {
+    const t = testo.trim();
+    const link = (t && sembraLink(t) ? primoLink(t) ?? t : undefined) ?? linkInSospeso;
+    const posto = await creaPosto({
+      nome: !t || sembraLink(t) ? "Posto senza nome" : t,
+      categoria: "altro",
+      link,
+      lat: modo === "qui" ? qui?.lat : undefined,
+      lng: modo === "qui" ? qui?.lng : undefined,
+      visitatoIl: modo === "qui" ? oggi() : undefined,
+    });
+    onScelto(posto, false);
+  };
+
+  return (
+    <div class="pagina aggiungi">
+      <header class="barra-alta">
+        <button class="indietro" onClick={onIndietro}>
+          <Icona nome="indietro" /> Cassetto
+        </button>
+      </header>
+
+      <div class="schede-modo" role="tablist">
+        <button role="tab" aria-selected={modo === "qui"} onClick={() => onCambiaModo("qui")}>
+          <Icona nome="qui" dim={18} /> Sono qui
+        </button>
+        <button role="tab" aria-selected={modo === "nome"} onClick={() => onCambiaModo("nome")}>
+          <Icona nome="link" dim={18} /> Nome o link
+        </button>
+      </div>
+
+      {modo === "nome" && (
+        <form class="cerca-nome" onSubmit={cercaNomeOLink} noValidate>
+          <label for="nome-link">Nome del posto o link</label>
+          <div class="riga-campo">
+            <input
+              id="nome-link"
+              ref={campo}
+              value={testo}
+              enterKeyHint="search"
+              autoComplete="off"
+              placeholder="Trattoria da Gianni Bologna"
+              aria-invalid={Boolean(erroreCampo)}
+              aria-describedby={erroreCampo ? "errore-campo" : "aiuto-campo"}
+              onInput={(e) => {
+                setTesto(e.currentTarget.value);
+                setErroreCampo(undefined);
+              }}
+            />
+            <button class="primario" type="submit">
+              Cerca
+            </button>
+          </div>
+          {erroreCampo ? (
+            <p id="errore-campo" class="errore-campo">
+              {erroreCampo}
+            </p>
+          ) : linkInSospeso ? (
+            <p id="aiuto-campo" class="aiuto">
+              Link da salvare: {dominio(linkInSospeso)}
+            </p>
+          ) : (
+            <p id="aiuto-campo" class="aiuto">
+              {modoRicerca === "diretto"
+                ? "Funzionano i link di Google Maps, TripAdvisor, Booking e TheFork."
+                : "Vanno bene i link di Google Maps, TripAdvisor, Booking, TheFork o il sito della struttura."}
+            </p>
+          )}
+        </form>
+      )}
+
+      {modo === "qui" && qui && stato.fase === "risultati" && (
+        <p class="aiuto precisione">Posizione precisa a circa {formattaDistanza(qui.accuratezza)}.</p>
+      )}
+
+      <section class="risultati" aria-live="polite">
+        {stato.fase === "carico" && <p class="caricamento">{stato.messaggio}</p>}
+        {stato.fase === "errore" && (
+          <div class="problema">
+            <p>{stato.messaggio}</p>
+            <div class="azioni-problema">
+              {modo === "qui" ? (
+                <>
+                  <button class="secondario" onClick={cercaQui}>
+                    Riprova
+                  </button>
+                  <button class="secondario" onClick={() => onCambiaModo("nome")}>
+                    Cerca per nome
+                  </button>
+                </>
+              ) : (
+                <button class="secondario" onClick={() => cercaNomeOLink()}>
+                  Riprova
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+        {stato.fase === "risultati" && (
+          <>
+            {stato.candidati.length === 0 ? (
+              <p class="nessuno">
+                {stato.suggerimento ?? (modo === "qui" ? "Qui intorno non trovo posti." : "Nessun risultato.")}
+              </p>
+            ) : (
+              <>
+                <h2 class="titolo-risultati">{modo === "qui" ? "Dove sei?" : "È uno di questi?"}</h2>
+                <ul class="candidati">
+                  {stato.candidati.map((c) => (
+                    <li key={c.id}>
+                      <button class="candidato" onClick={() => scegli(c)}>
+                        <div class="candidato-testo">
+                          <span class="candidato-nome">{c.nome}</span>
+                          <span class="candidato-indirizzo">{c.indirizzo ?? "Posizione dal link"}</span>
+                          <Linguetta categoria={c.categoria} testo={c.tipo} />
+                        </div>
+                        {c.distanzaM !== undefined && <span class="distanza">{formattaDistanza(c.distanzaM)}</span>}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            <button class="testuale" onClick={aMano}>
+              {modo === "qui" ? "Non è nessuno di questi: aggiungilo a mano qui" : "Non lo trovo: aggiungilo a mano"}
+            </button>
+          </>
+        )}
+      </section>
+      {inDemo && <p class="demo">Modalità dimostrativa: i posti proposti sono inventati.</p>}
+    </div>
+  );
+}

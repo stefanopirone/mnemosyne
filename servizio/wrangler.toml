@@ -1,0 +1,5 @@
+name = "cassetto-servizio"
+main = "src/worker.ts"
+compatibility_date = "2026-11-01"
+
+# Le chiavi NON vanno qui: npx wrangler secret put GOOGLE_PLACES_API_KEY e CASSETTO_TOKEN

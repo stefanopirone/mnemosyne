@@ -1,0 +1,51 @@
+import type { ConfigServizio } from "./config.js";
+import { ErroreRichiesta, cerca, daLink, vicino } from "./servizi.js";
+import type { FetchFn } from "./tipi.js";
+
+/**
+ * Handler HTTP standard (Request → Response): gira uguale su Cloudflare Workers, Deno, Bun e Node.
+ *
+ *   POST /vicino  { "lat": 44.49, "lng": 11.34, "raggio"?: 120 }   "Sono qui"
+ *   POST /cerca   { "testo": "Osteria ...", "lat"?: ..., "lng"?: ... }
+ *   POST /link    { "url": "https://..." }                          Maps, TripAdvisor, Booking, TheFork, sito
+ *   GET  /salute
+ *
+ * Tutte rispondono { candidati: Candidato[], note: string[] } (più "letto" per /link).
+ */
+export function creaHandler(config: ConfigServizio, fetchFn: FetchFn = (i, init) => fetch(i, init)) {
+  const cors = {
+    "access-control-allow-origin": config.origineCors ?? "*",
+    "access-control-allow-methods": "POST, GET, OPTIONS",
+    "access-control-allow-headers": "authorization, content-type",
+  };
+  const json = (dati: unknown, status = 200) =>
+    new Response(JSON.stringify(dati), { status, headers: { ...cors, "content-type": "application/json; charset=utf-8" } });
+  const deps = { fetch: fetchFn, config };
+
+  return async (req: Request): Promise<Response> => {
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    const { pathname } = new URL(req.url);
+    if (pathname === "/salute" && req.method === "GET") return json({ ok: true, google: Boolean(config.googlePlacesApiKey) });
+    if (req.method !== "POST" || !["/vicino", "/cerca", "/link"].includes(pathname)) return json({ errore: "Non trovato" }, 404);
+
+    if (config.tokenAccesso && req.headers.get("authorization") !== `Bearer ${config.tokenAccesso}`) {
+      return json({ errore: "Non autorizzato" }, 401);
+    }
+
+    let c: Record<string, unknown>;
+    try {
+      c = (await req.json()) as Record<string, unknown>;
+    } catch {
+      return json({ errore: "Corpo JSON non valido" }, 400);
+    }
+
+    try {
+      if (pathname === "/vicino") return json(await vicino(c.lat, c.lng, c.raggio, deps));
+      if (pathname === "/cerca") return json(await cerca(c.testo, c.lat, c.lng, deps));
+      return json(await daLink(c.url, deps));
+    } catch (e) {
+      if (e instanceof ErroreRichiesta) return json({ errore: e.message }, 400);
+      return json({ errore: "Errore interno", dettaglio: String(e) }, 500);
+    }
+  };
+}

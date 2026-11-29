@@ -1,0 +1,155 @@
+import { leggiUrlMaps } from "./fonti/maps.js";
+import { leggiBooking, leggiRicercaGoogle, leggiTheFork, leggiTripAdvisor } from "./fonti/siti.js";
+import { leggiWeb } from "./fonti/web.js";
+import { seguiRedirect } from "./http.js";
+import { distanzaM } from "./luoghi/categorie.js";
+import { cercaGoogle, vicinoGoogle } from "./luoghi/google.js";
+import { cercaOsm, vicinoOsm } from "./luoghi/osm.js";
+import { normalizza, type LinkNormalizzato } from "./normalizza.js";
+import type { Candidato, Dipendenze, Letto, Punto, Risposta } from "./tipi.js";
+
+export class ErroreRichiesta extends Error {}
+
+/** Entro questa distanza dal punto letto nel link, un risultato è lo stesso posto. */
+const STESSO_POSTO_M = 150;
+
+function punto(lat: unknown, lng: unknown): Punto | undefined {
+  return typeof lat === "number" && typeof lng === "number" && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : undefined;
+}
+
+/** Cerca per nome con Google o, senza chiave, con OpenStreetMap. Se Google fallisce si ripiega su OSM. */
+async function cercaNome(testo: string, deps: Dipendenze, note: string[], vicinoA?: Punto, raggioM?: number): Promise<Candidato[]> {
+  const chiave = deps.config.googlePlacesApiKey;
+  if (chiave) {
+    try {
+      return await cercaGoogle(testo, chiave, deps, vicinoA, raggioM);
+    } catch (e) {
+      note.push(`${String(e)} — ripiego su OpenStreetMap`);
+    }
+  }
+  try {
+    return await cercaOsm(testo, deps, vicinoA);
+  } catch (e) {
+    note.push(String(e));
+    return [];
+  }
+}
+
+/** POST /cerca { testo, lat?, lng? } */
+export async function cerca(testo: unknown, lat: unknown, lng: unknown, deps: Dipendenze): Promise<Risposta> {
+  if (typeof testo !== "string" || testo.trim().length < 2) throw new ErroreRichiesta("Scrivi il nome del posto");
+  const note: string[] = [];
+  const candidati = await cercaNome(testo.trim(), deps, note, punto(lat, lng));
+  return { candidati, note };
+}
+
+/** POST /vicino { lat, lng, raggio? } — "Sono qui". */
+export async function vicino(lat: unknown, lng: unknown, raggio: unknown, deps: Dipendenze): Promise<Risposta> {
+  const p = punto(lat, lng);
+  if (!p) throw new ErroreRichiesta("Posizione non valida");
+  // Il GPS al chiuso sbaglia di decine di metri: raggio tra 60 e 500 m.
+  const raggioM = Math.min(500, Math.max(60, typeof raggio === "number" && Number.isFinite(raggio) ? raggio : 120));
+  const note: string[] = [];
+  const chiave = deps.config.googlePlacesApiKey;
+  if (chiave) {
+    try {
+      return { candidati: await vicinoGoogle(p, raggioM, chiave, deps, note), note };
+    } catch (e) {
+      note.push(`${String(e)} — ripiego su OpenStreetMap`);
+    }
+  }
+  try {
+    return { candidati: await vicinoOsm(p, raggioM, deps), note };
+  } catch (e) {
+    note.push(String(e));
+    return { candidati: [], note };
+  }
+}
+
+/** Legge il link senza AI: URL, redirect e, solo per i siti delle strutture, la pagina. */
+export async function leggiLink(url: string, deps: Dipendenze, note: string[]): Promise<Letto> {
+  let n: LinkNormalizzato;
+  try {
+    n = normalizza(url);
+  } catch {
+    throw new ErroreRichiesta("Link non valido");
+  }
+  const originale = n.url;
+  if (n.serveRedirect && deps.config.browser) {
+    note.push("link breve: dal browser non si può aprire per leggerne la destinazione");
+  } else if (n.serveRedirect) {
+    const r = await seguiRedirect(n.url, deps.fetch, 6, (u) => {
+      try {
+        return !normalizza(u).serveRedirect;
+      } catch {
+        return false;
+      }
+    });
+    note.push(r.catena.length > 1 ? `redirect: ${r.catena.join(" → ")}` : "redirect: link breve non risolto");
+    try {
+      n = normalizza(r.urlFinale);
+    } catch {
+      /* resta il link originale */
+    }
+  }
+
+  const base: Letto = { tipoLink: n.tipo, url: originale, urlFinale: n.url !== originale ? n.url : undefined };
+  switch (n.tipo) {
+    case "google_maps":
+      return { ...base, ...leggiUrlMaps(n.url) };
+    case "google_ricerca":
+      return { ...base, ...leggiRicercaGoogle(n.url) };
+    case "tripadvisor":
+      return { ...base, ...leggiTripAdvisor(n.url) };
+    case "booking":
+      return { ...base, ...leggiBooking(n.url) };
+    case "thefork":
+      return { ...base, ...leggiTheFork(n.url) };
+    default: {
+      const letto = await leggiWeb(n.url, deps, note);
+      return { ...base, ...letto, urlFinale: letto.urlFinale ?? base.urlFinale };
+    }
+  }
+}
+
+/** POST /link { url } — dal link ai candidati sulla mappa. */
+export async function daLink(url: unknown, deps: Dipendenze): Promise<Risposta> {
+  if (typeof url !== "string" || !url.trim()) throw new ErroreRichiesta("Manca il link");
+  const note: string[] = [];
+  const letto = await leggiLink(url, deps, note);
+  const p = punto(letto.lat, letto.lng);
+
+  if (!letto.nome && !p) {
+    note.push("dal link non si ricava né un nome né una posizione");
+    return { candidati: [], letto, note };
+  }
+
+  const query = [letto.nome, letto.indirizzo ?? letto.citta].filter(Boolean).join(", ");
+  let candidati = query ? await cercaNome(query, deps, note, p, p ? 300 : undefined) : [];
+
+  if (p) {
+    // Con le coordinate del link si tiene in testa il risultato più vicino al pin.
+    candidati = candidati
+      .map((c) => ({ ...c, distanzaM: distanzaM(p, c) }))
+      .sort((a, b) => (a.distanzaM ?? 0) - (b.distanzaM ?? 0));
+    const vicinoAlPin = candidati[0] && (candidati[0].distanzaM ?? Infinity) <= STESSO_POSTO_M;
+    if (!vicinoAlPin) {
+      candidati.unshift({
+        id: `link:${p.lat},${p.lng}`,
+        nome: letto.nome ?? "Posto dal link",
+        indirizzo: letto.indirizzo,
+        lat: p.lat,
+        lng: p.lng,
+        categoria: letto.categoria ?? "altro",
+        mapsUrl: `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`,
+        fonte: "link",
+      });
+    }
+  }
+
+  // La categoria letta dal link (es. Hotel_Review su TripAdvisor) vince su un "altro" generico.
+  if (letto.categoria) {
+    candidati = candidati.map((c) => (c.categoria === "altro" ? { ...c, categoria: letto.categoria! } : c));
+  }
+  return { candidati, letto, note };
+}
