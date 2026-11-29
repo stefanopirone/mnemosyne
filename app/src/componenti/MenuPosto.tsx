@@ -30,6 +30,8 @@ const SPIEGAZIONI: Record<ErroreLetturaMenu["motivo"], string> = {
 /** "13,50" → 13.5 */
 const numero = (prezzo?: string) => (prezzo ? Number(prezzo.replace(",", ".")) : NaN);
 const euro = (n: number) => `${n.toFixed(2).replace(".", ",").replace(/,00$/, "")} €`;
+/** "14" → "14 €"; i prezzi doppi ("5 / 20", calice e bottiglia) restano come sono. */
+const mostraPrezzo = (p: string) => (Number.isFinite(numero(p)) ? euro(numero(p)) : /€/.test(p) ? p : `${p} €`);
 
 export function MenuPosto({ posto, onAggiornato, onApriFoto }: Props) {
   const menu: Menu = posto.menu ?? menuVuoto();
@@ -221,7 +223,7 @@ export function MenuPosto({ posto, onAggiornato, onApriFoto }: Props) {
             {presi.map((v) => (
               <li key={v.id}>
                 <span>{v.nome || "Voce senza nome"}</span>
-                {v.prezzo && <span class="prezzo">{euro(numero(v.prezzo))}</span>}
+                {v.prezzo && <span class="prezzo">{mostraPrezzo(v.prezzo)}</span>}
               </li>
             ))}
           </ul>
@@ -230,6 +232,9 @@ export function MenuPosto({ posto, onAggiornato, onApriFoto }: Props) {
               <span>Somma dei prezzi</span>
               <span class="prezzo">{euro(somma)}</span>
             </p>
+          )}
+          {presi.some((v) => v.prezzo && !Number.isFinite(numero(v.prezzo))) && (
+            <p class="aiuto comanda-nota">Le voci con più prezzi non sono nella somma: con “Correggi le voci” puoi lasciare quello giusto.</p>
           )}
         </div>
       )}
@@ -429,7 +434,7 @@ export function MenuPosto({ posto, onAggiornato, onApriFoto }: Props) {
                           <span class="voce-menu-nome">{v.nome || "Voce senza nome"}</span>
                           {v.descrizione && <span class="voce-menu-descrizione">{v.descrizione}</span>}
                         </span>
-                        {v.prezzo && <span class="prezzo">{Number.isFinite(numero(v.prezzo)) ? euro(numero(v.prezzo)) : v.prezzo}</span>}
+                        {v.prezzo && <span class="prezzo">{mostraPrezzo(v.prezzo)}</span>}
                       </label>
                     </li>
                   ),
