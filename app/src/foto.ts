@@ -9,6 +9,28 @@ export class ErroreFoto extends Error {}
 
 const mb = (byte: number) => `${(byte / 1_048_576).toFixed(1).replace(".", ",")} MB`;
 
+const MARCHI_HEIF = ["heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1", "avci"];
+
+/** HEIC/HEIF: il formato delle foto di iPhone e di molti Android. Il browser non lo legge da solo. */
+export async function forseHeic(file: Blob): Promise<boolean> {
+  const nome = file instanceof File ? file.name.toLowerCase() : "";
+  if (/image\/hei[cf]/i.test(file.type) || /\.(heic|heif)$/.test(nome)) return true;
+  try {
+    const testa = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    const tipo = String.fromCharCode(...testa.slice(4, 8));
+    const marchio = String.fromCharCode(...testa.slice(8, 12));
+    return tipo === "ftyp" && MARCHI_HEIF.includes(marchio);
+  } catch {
+    return false;
+  }
+}
+
+/** Il convertitore pesa qualche MB: si scarica solo alla prima foto HEIC, poi resta in cache. */
+async function decodificaHeic(file: Blob): Promise<ImageBitmap> {
+  const { heicTo } = await import("heic-to");
+  return heicTo({ blob: file, type: "bitmap" });
+}
+
 /** Carica la foto come <img>: dà le dimensioni senza decodificare subito tutti i pixel. */
 function caricaImmagine(file: Blob): Promise<HTMLImageElement> {
   const url = URL.createObjectURL(file);
@@ -24,8 +46,16 @@ function caricaImmagine(file: Blob): Promise<HTMLImageElement> {
  * Decodifica la foto già ridotta. Le foto dei telefoni arrivano a 50 megapixel:
  * decodificarle intere chiede centinaia di MB e il browser del telefono può rifiutarsi.
  */
-async function decodifica(file: Blob): Promise<Sorgente> {
+async function decodifica(file: Blob, avanzamento?: (msg: string) => void): Promise<Sorgente> {
   const tentativi: string[] = [];
+  if (await forseHeic(file)) {
+    try {
+      avanzamento?.("Converto la foto HEIC…");
+      return await decodificaHeic(file);
+    } catch (e) {
+      tentativi.push(`HEIC: ${(e as Error).message}`);
+    }
+  }
   let img: HTMLImageElement | undefined;
   try {
     img = await caricaImmagine(file);
@@ -84,10 +114,10 @@ function ridimensiona(sorgente: Sorgente, lato: number, qualita: number): Promis
 }
 
 /** Una foto del telefono pesa 3-15 MB: la si riduce a ~300 KB più una miniatura. */
-export async function preparaFoto(file: File | Blob): Promise<FotoPreparata> {
+export async function preparaFoto(file: File | Blob, avanzamento?: (msg: string) => void): Promise<FotoPreparata> {
   const nome = file instanceof File ? file.name : "foto";
   try {
-    const sorgente = await decodifica(file);
+    const sorgente = await decodifica(file, avanzamento);
     const grande = await ridimensiona(sorgente, LATO_IMMAGINE, 0.82);
     const mini = await ridimensiona(sorgente, LATO_MINIATURA, 0.75);
     if ("close" in sorgente) sorgente.close();

@@ -73,9 +73,10 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
     try {
       // Una foto che non si apre non blocca le altre.
       for (const [i, f] of elenco.entries()) {
-        setCaricoFoto(elenco.length > 1 ? `Preparo la foto ${i + 1} di ${elenco.length}…` : "Preparo la foto…");
+        const quale = elenco.length > 1 ? ` (${i + 1} di ${elenco.length})` : "";
+        setCaricoFoto(`Preparo la foto${quale}…`);
         try {
-          pronte.push(await preparaFoto(f));
+          pronte.push(await preparaFoto(f, (msg) => setCaricoFoto(`${msg.replace(/…$/, "")}${quale}…`)));
         } catch (e) {
           scartate.push((e as Error).message);
         }
