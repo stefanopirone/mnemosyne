@@ -11,15 +11,20 @@
     "demo": "vite --mode demo",
     "test": "vitest run",
     "typecheck": "tsc",
-    "cap:sync": "npm run build && npx cap sync"
+    "cap:sync": "npm run build && npx cap sync",
+    "predev": "node scripts/copia-ocr.mjs",
+    "prebuild": "node scripts/copia-ocr.mjs",
+    "predemo": "node scripts/copia-ocr.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^8.6.3",
     "@fontsource-variable/literata": "^5.3.0",
+    "@tesseract.js-data/ita": "^1.0.0",
     "heic-to": "^1.6.7",
     "idb": "^8.0.4",
     "leaflet": "^1.9.4",
-    "preact": "^10.29.8"
+    "preact": "^10.29.8",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",

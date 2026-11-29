@@ -1,3 +1,4 @@
+import { ErroreMenu, leggiMenuDaLink, type MenuLetto } from "../../servizio/src/menu";
 import { cerca as cercaDiretto, daLink as linkDiretto, vicino as vicinoDiretto } from "../../servizio/src/servizi";
 import type { Dipendenze } from "../../servizio/src/tipi";
 import { rispostaDemo } from "./demo";
@@ -62,7 +63,55 @@ function post(percorso: string, corpo: Record<string, unknown>): Promise<Rispost
   return diretto(percorso, corpo);
 }
 
+export type MotivoMenu = ErroreMenu["motivo"] | "rete";
+
+export class ErroreLetturaMenu extends Error {
+  constructor(
+    public motivo: MotivoMenu,
+    messaggio: string,
+  ) {
+    super(messaggio);
+  }
+}
+
+const MENU_DEMO: MenuLetto = {
+  fonte: "schema.org",
+  note: ["demo"],
+  voci: [
+    { nome: "Tagliere di salumi e formaggi", prezzo: "16", sezione: "Antipasti" },
+    { nome: "Tortellini in brodo", descrizione: "di cappone", prezzo: "14", sezione: "Primi" },
+    { nome: "Tagliatelle al ragù", prezzo: "13", sezione: "Primi" },
+    { nome: "Zuppa inglese", prezzo: "6", sezione: "Dolci" },
+  ],
+};
+
+async function menu(url: string): Promise<MenuLetto> {
+  if (modo === "demo") return new Promise((ok) => setTimeout(() => ok(MENU_DEMO), 500));
+  if (modo === "diretto") {
+    try {
+      return await leggiMenuDaLink(url, depsDirette);
+    } catch (e) {
+      if (e instanceof ErroreMenu) throw new ErroreLetturaMenu(e.motivo, e.message);
+      throw new ErroreLetturaMenu("rete", NIENTE_RETE);
+    }
+  }
+  let r: Response;
+  try {
+    r = await fetch(`${SERVIZIO}/menu`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}) },
+      body: JSON.stringify({ url }),
+    });
+  } catch {
+    throw new ErroreLetturaMenu("rete", NIENTE_RETE);
+  }
+  const j = (await r.json().catch(() => ({}))) as Partial<MenuLetto> & { errore?: string; motivo?: MotivoMenu };
+  if (!r.ok) throw new ErroreLetturaMenu(j.motivo ?? "non_trovato", j.errore ?? `Il servizio ha risposto ${r.status}`);
+  return { voci: j.voci ?? [], fonte: j.fonte ?? "testo", note: j.note ?? [] };
+}
+
 export const api = {
+  menu,
   vicino: (p: Punto, raggio: number) => post("/vicino", { lat: p.lat, lng: p.lng, raggio }),
   cerca: (testo: string, vicinoA?: Punto) => post("/cerca", { testo, lat: vicinoA?.lat, lng: vicinoA?.lng }),
   link: (url: string) => post("/link", { url }),

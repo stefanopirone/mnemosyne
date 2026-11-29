@@ -30,8 +30,29 @@ export interface Posto {
   visitatoIl?: string;
   /** Id delle foto, in ordine. */
   foto: string[];
+  /** Il menu salvato: le voci restano anche se il menu online cambia. */
+  menu?: Menu;
   creatoIl: string;
   aggiornatoIl: string;
+}
+
+export interface VoceMenu {
+  id: string;
+  nome: string;
+  prezzo?: string;
+  descrizione?: string;
+  sezione?: string;
+  /** Spuntata: l'avete ordinata. */
+  preso: boolean;
+}
+
+export interface Menu {
+  voci: VoceMenu[];
+  /** Id delle foto del menu (stesso archivio delle foto del posto). */
+  foto: string[];
+  link?: string;
+  /** Quando sono state lette le voci, AAAA-MM-GG. */
+  lettoIl?: string;
 }
 
 export interface Foto {

@@ -27,7 +27,10 @@ export function Elenco({ posti, onApri, onSonoQui, onAggiungi }: Props) {
     let lista = posti.filter(
       (p) =>
         (filtro === "tutti" || p.categoria === filtro) &&
-        (!t || `${p.nome} ${p.indirizzo ?? ""} ${p.commento} ${p.tipo ?? ""}`.toLowerCase().includes(t)),
+        (!t ||
+          `${p.nome} ${p.indirizzo ?? ""} ${p.commento} ${p.tipo ?? ""} ${p.menu?.voci.map((v) => v.nome).join(" ") ?? ""}`
+            .toLowerCase()
+            .includes(t)),
     );
     if (ordine === "vicini" && qui) {
       const d = (p: Posto) => (p.lat === undefined || p.lng === undefined ? Infinity : distanzaM(qui, { lat: p.lat, lng: p.lng }));
@@ -121,6 +124,15 @@ export function Elenco({ posti, onApri, onSonoQui, onAggiungi }: Props) {
                     </p>
                     <Stelle voto={p.voto} />
                     {p.commento && <p class="voce-commento">{p.commento}</p>}
+                    {p.menu?.voci.some((v) => v.preso) && (
+                      <p class="voce-presi">
+                        Avete preso{" "}
+                        {p.menu.voci
+                          .filter((v) => v.preso)
+                          .map((v) => v.nome)
+                          .join(", ")}
+                      </p>
+                    )}
                   </div>
                   <Miniatura id={p.foto[0]} classe="voce-foto" />
                 </div>

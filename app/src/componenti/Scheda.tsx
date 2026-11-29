@@ -4,7 +4,8 @@ import { preparaFoto } from "../foto";
 import { formattaData } from "../formato";
 import { CATEGORIE, type Categoria, type Posto } from "../tipi";
 import { Icona } from "./Icona";
-import { Miniatura, useFoto } from "./Miniatura";
+import { Carosello, Visore } from "./Carosello";
+import { MenuPosto } from "./MenuPosto";
 
 interface Props {
   id: string;
@@ -21,7 +22,8 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
   const [commento, setCommento] = useState("");
   const [statoCommento, setStatoCommento] = useState<"" | "modificato" | "salvato">("");
   const [caricoFoto, setCaricoFoto] = useState<string>();
-  const [aperta, setAperta] = useState<number>();
+  /** Foto aperte a schermo intero: quelle del posto o quelle del menu. */
+  const [aperta, setAperta] = useState<{ ids: string[]; indice: number }>();
   const inputFoto = useRef<HTMLInputElement>(null);
   const timer = useRef<number>();
   /** Testo scritto ma non ancora salvato. */
@@ -121,7 +123,6 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
     onIndietro();
   };
 
-  const [prima, ...altre] = posto.foto;
 
   return (
     <div class="pagina scheda" data-cat={posto.categoria}>
@@ -134,27 +135,18 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
       {avviso && <p class="avviso-scheda">{avviso}</p>}
 
       <section class="galleria" aria-label="Foto">
-        {prima ? (
-          <button class="foto-grande" onClick={() => setAperta(0)} aria-label="Apri la foto">
-            <Miniatura id={prima} classe="riempi" />
-          </button>
+        {posto.foto.length ? (
+          <Carosello ids={posto.foto} etichetta="Foto del posto" onApri={(i) => setAperta({ ids: posto.foto, indice: i })} />
         ) : (
           <label class="foto-vuota" for="input-foto" role="button" tabIndex={0} onKeyDown={apriConTastiera}>
             <Icona nome="foto" dim={28} />
             <span>Aggiungi la prima foto</span>
           </label>
         )}
-        {prima && (
-          <div class="striscia">
-            {altre.map((f, i) => (
-              <button key={f} class="foto-piccola" onClick={() => setAperta(i + 1)} aria-label={`Apri la foto ${i + 2}`}>
-                <Miniatura id={f} classe="riempi" />
-              </button>
-            ))}
-            <label class="foto-piccola aggiungi-foto" for="input-foto" role="button" tabIndex={0} aria-label="Aggiungi foto" onKeyDown={apriConTastiera}>
-              <Icona nome="piu" />
-            </label>
-          </div>
+        {posto.foto.length > 0 && (
+          <label class="aggiungi-altre" for="input-foto" role="button" tabIndex={0} onKeyDown={apriConTastiera}>
+            <Icona nome="piu" dim={18} /> Aggiungi foto
+          </label>
         )}
         {/* Input reale ma invisibile, aperto dalle etichette: più affidabile di un click via codice nelle app installate. */}
         <input
@@ -242,6 +234,17 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
         </label>
       </section>
 
+      {(posto.categoria === "cibo" || posto.menu) && (
+        <MenuPosto
+          posto={posto}
+          onAggiornato={(p) => {
+            setPosto(p);
+            onCambiato();
+          }}
+          onApriFoto={(ids, indice) => setAperta({ ids, indice })}
+        />
+      )}
+
       <section class="commento">
         <div class="commento-testa">
           <label for="commento">Com'è andata</label>
@@ -264,69 +267,22 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
         <Icona nome="cestino" dim={18} /> Elimina dal cassetto
       </button>
 
-      {aperta !== undefined && posto.foto[aperta] && (
+      {aperta && aperta.ids.length > 0 && (
         <Visore
-          ids={posto.foto}
-          indice={aperta}
-          onIndice={setAperta}
+          key={aperta.ids.join()}
+          ids={aperta.ids}
+          indice={Math.min(aperta.indice, aperta.ids.length - 1)}
           onChiudi={() => setAperta(undefined)}
           onElimina={async (fotoId) => {
             const p = await eliminaFoto(id, fotoId);
             setPosto(p);
             onCambiato();
-            if (!p.foto.length) setAperta(undefined);
-            else setAperta((i) => Math.min(i ?? 0, p.foto.length - 1));
+            const resto = aperta.ids.filter((f) => f !== fotoId);
+            const prima = aperta.ids.indexOf(fotoId);
+            setAperta(resto.length ? { ids: resto, indice: Math.min(prima, resto.length - 1) } : undefined);
           }}
         />
       )}
-    </div>
-  );
-}
-
-function Visore(props: { ids: string[]; indice: number; onIndice: (i: number) => void; onChiudi: () => void; onElimina: (id: string) => void }) {
-  const { ids, indice, onIndice, onChiudi, onElimina } = props;
-  const fotoId = ids[indice]!;
-  const url = useFoto(fotoId, true);
-  const inizioX = useRef<number>();
-
-  useEffect(() => {
-    const tasto = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onChiudi();
-      if (e.key === "ArrowRight" && indice < ids.length - 1) onIndice(indice + 1);
-      if (e.key === "ArrowLeft" && indice > 0) onIndice(indice - 1);
-    };
-    window.addEventListener("keydown", tasto);
-    return () => window.removeEventListener("keydown", tasto);
-  }, [indice, ids.length]);
-
-  return (
-    <div
-      class="visore"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Foto ${indice + 1} di ${ids.length}`}
-      onTouchStart={(e) => (inizioX.current = e.touches[0]?.clientX)}
-      onTouchEnd={(e) => {
-        const dx = (e.changedTouches[0]?.clientX ?? 0) - (inizioX.current ?? 0);
-        if (dx < -50 && indice < ids.length - 1) onIndice(indice + 1);
-        if (dx > 50 && indice > 0) onIndice(indice - 1);
-      }}
-    >
-      <div class="visore-barra">
-        <button onClick={onChiudi} aria-label="Chiudi">
-          <Icona nome="chiudi" />
-        </button>
-        <span>
-          {indice + 1} di {ids.length}
-        </span>
-        <button
-          onClick={() => window.confirm("Eliminare questa foto?") && onElimina(fotoId)}
-          aria-label="Elimina la foto"
-        >
-          <Icona nome="cestino" />
-        </button>
-      </div>
-      {url && <img src={url} alt="" />}
     </div>
   );
 }

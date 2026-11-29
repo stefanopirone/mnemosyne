@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
-import type { Foto, Posto } from "./tipi";
+import type { Foto, Menu, Posto } from "./tipi";
 
 /**
  * Tutto resta sul telefono (IndexedDB): funziona anche senza campo, in fondo a una trattoria.
@@ -67,6 +67,18 @@ export async function aggiornaPosto(id: string, modifiche: Partial<Omit<Posto, "
   return nuovo;
 }
 
+/** Modifica il menu partendo da quello salvato adesso (due spunte veloci non si sovrascrivono). */
+export async function aggiornaMenu(id: string, modifica: (m: Menu) => Menu): Promise<Posto> {
+  const d = await apri();
+  const tx = d.transaction("posti", "readwrite");
+  const p = await tx.store.get(id);
+  if (!p) throw new Error("Posto non trovato");
+  const nuovo: Posto = { ...p, menu: modifica(p.menu ?? menuVuoto()), aggiornatoIl: adesso() };
+  await tx.store.put(nuovo);
+  await tx.done;
+  return nuovo;
+}
+
 export async function eliminaPosto(id: string): Promise<void> {
   const d = await apri();
   const tx = d.transaction(["posti", "foto"], "readwrite");
@@ -77,8 +89,10 @@ export async function eliminaPosto(id: string): Promise<void> {
 
 export type FotoPreparata = Pick<Foto, "immagine" | "miniatura" | "larghezza" | "altezza">;
 
-/** Aggiunge le foto e le accoda al posto, nella stessa transazione. */
-export async function aggiungiFoto(postoId: string, foto: FotoPreparata[]): Promise<Posto> {
+export const menuVuoto = (): Menu => ({ voci: [], foto: [] });
+
+/** Aggiunge le foto e le accoda al posto (o al suo menu), nella stessa transazione. */
+export async function aggiungiFoto(postoId: string, foto: FotoPreparata[], dove: "posto" | "menu" = "posto"): Promise<Posto> {
   const d = await apri();
   const tx = d.transaction(["posti", "foto"], "readwrite");
   const posti = tx.objectStore("posti");
@@ -87,7 +101,12 @@ export async function aggiungiFoto(postoId: string, foto: FotoPreparata[]): Prom
   const ora = adesso();
   const nuove = foto.map((f) => ({ ...f, id: nuovoId(), postoId, creatoIl: ora }));
   for (const f of nuove) await tx.objectStore("foto").put(f);
-  const aggiornato: Posto = { ...p, foto: [...p.foto, ...nuove.map((f) => f.id)], aggiornatoIl: ora };
+  const ids = nuove.map((f) => f.id);
+  const menu = p.menu ?? menuVuoto();
+  const aggiornato: Posto =
+    dove === "menu"
+      ? { ...p, menu: { ...menu, foto: [...menu.foto, ...ids] }, aggiornatoIl: ora }
+      : { ...p, foto: [...p.foto, ...ids], aggiornatoIl: ora };
   await posti.put(aggiornato);
   await tx.done;
   return aggiornato;
@@ -99,7 +118,12 @@ export async function eliminaFoto(postoId: string, fotoId: string): Promise<Post
   const p = await tx.objectStore("posti").get(postoId);
   if (!p) throw new Error("Posto non trovato");
   await tx.objectStore("foto").delete(fotoId);
-  const aggiornato: Posto = { ...p, foto: p.foto.filter((f) => f !== fotoId), aggiornatoIl: adesso() };
+  const aggiornato: Posto = {
+    ...p,
+    foto: p.foto.filter((f) => f !== fotoId),
+    menu: p.menu ? { ...p.menu, foto: p.menu.foto.filter((f) => f !== fotoId) } : undefined,
+    aggiornatoIl: adesso(),
+  };
   await tx.objectStore("posti").put(aggiornato);
   await tx.done;
   return aggiornato;

@@ -17,7 +17,8 @@ servizio/   logica per trovare i posti. Gira dentro l'app (OpenStreetMap) o come
   - Google Maps, con il pin preciso (i link brevi `maps.app.goo.gl` solo passando dal servizio);
   - TripAdvisor, Booking, TheFork: nome (e su TripAdvisor città e tipo) presi dall'URL, senza leggere la pagina;
   - il sito della struttura, passando dal servizio: nome e indirizzo dai dati strutturati (schema.org) o dal titolo.
-- **La scheda**: foto da fotocamera o galleria (ridotte a ~300 KB l'una, con miniatura), voto, data, il commento su un cartoncino a righe. Il commento si salva da solo mentre scrivi.
+- **La scheda**: foto a carosello (anche HEIC, ridotte a ~300 KB l'una), voto, data, il commento su un cartoncino a righe che si salva da solo mentre scrivi.
+- **Il menu** (per i posti dove si mangia): una foto del menu o un link. Le voci vengono lette e salvate nella scheda, quindi restano anche se il menu online cambia. Si spunta cosa avete preso; in cima compare la "comanda" con la somma dei prezzi, e nell'elenco "Avete preso …". Le voci si correggono a mano.
 - Lista con ricerca libera ("tortellini" trova anche nei commenti), filtri per categoria, "Più vicini", mappa.
 
 Tutto è salvato **sul telefono** (IndexedDB): l'app si apre e funziona anche senza campo; servono rete solo "Sono qui", la ricerca e la mappa. Ogni posto ha un id e una data di modifica, quindi è già pronto per sincronizzare i due telefoni in un secondo momento.
@@ -67,6 +68,7 @@ Il tasto indietro di Android funziona già: la navigazione usa la history.
 
 ## Note
 
+- **Lettura del menu**: dalle foto con Tesseract (OCR in italiano) direttamente sul telefono; al primo uso scarica circa 6 MB, poi resta in cache e funziona anche offline. Dai link: dati schema.org se il sito li pubblica, altrimenti le righe con un prezzo. Molti siti non si lasciano leggere dal browser e i PDF non si leggono: in quei casi screenshot e "Foto del menu". Le regole di lettura sono in `servizio/src/menu.ts`.
 - **Prima pubblicazione**: in Settings → Pages del repository, Source = "GitHub Actions". Poi ogni push su main aggiorna l'app.
 - **Mappa**: usa le tile di OpenStreetMap, che vanno bene per un uso personale leggero. Se le vedete bloccate dentro l'app, imposta `VITE_TILES_URL` con un fornitore che dà una chiave gratuita.
 - **Costi Google**: "Sono qui" e ogni ricerca sono una chiamata a Places. La field mask chiede solo i campi necessari (niente sito web, orari o recensioni), che sono quelli che costano di più.

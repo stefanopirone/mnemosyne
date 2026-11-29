@@ -48,3 +48,32 @@ describe("archivio sul telefono", () => {
     expect(await a.leggiFoto(conFoto.foto[0]!)).toBeUndefined();
   });
 });
+
+describe("menu del posto", () => {
+  it("foto del menu separate da quelle del posto; spunte che non si perdono", async () => {
+    const { unisci } = await import("../src/menu");
+    const p = await a.creaPosto({ nome: "Osteria dell'Esempio", categoria: "cibo" });
+    const conMenu = await a.aggiungiFoto(p.id, [foto(), foto()], "menu");
+    expect(conMenu.foto).toEqual([]);
+    expect(conMenu.menu?.foto).toHaveLength(2);
+
+    await a.aggiornaMenu(p.id, (m) => ({ ...m, voci: unisci(m.voci, [{ nome: "Tortellini in brodo", prezzo: "14" }, { nome: "Zuppa inglese", prezzo: "6" }]) }));
+    const letto = await a.leggiPosto(p.id);
+    const tortellini = letto!.menu!.voci[0]!;
+    // due spunte "contemporanee": entrambe restano
+    await Promise.all([
+      a.aggiornaMenu(p.id, (m) => ({ ...m, voci: m.voci.map((v) => (v.id === tortellini.id ? { ...v, preso: true } : v)) })),
+      a.aggiornaMenu(p.id, (m) => ({ ...m, voci: m.voci.map((v) => (v.nome === "Zuppa inglese" ? { ...v, preso: true } : v)) })),
+    ]);
+    // una nuova lettura con una voce già presente (scritta diversa) non la duplica e non toglie la spunta
+    const dopo = await a.aggiornaMenu(p.id, (m) => ({ ...m, voci: unisci(m.voci, [{ nome: "TORTELLINI IN BRODO", prezzo: "14" }, { nome: "Lasagne", prezzo: "12" }]) }));
+    expect(dopo.menu!.voci.map((v) => [v.nome, v.preso])).toEqual([
+      ["Tortellini in brodo", true],
+      ["Zuppa inglese", true],
+      ["Lasagne", false],
+    ]);
+
+    const senzaFoto = await a.eliminaFoto(p.id, conMenu.menu!.foto[0]!);
+    expect(senzaFoto.menu!.foto).toEqual([conMenu.menu!.foto[1]]);
+  });
+});

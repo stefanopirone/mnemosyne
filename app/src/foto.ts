@@ -2,6 +2,7 @@ import type { FotoPreparata } from "./archivio";
 
 const LATO_IMMAGINE = 1600;
 const LATO_MINIATURA = 360;
+export const LATO_MENU = 2600;
 
 type Sorgente = ImageBitmap | HTMLImageElement;
 
@@ -46,7 +47,7 @@ function caricaImmagine(file: Blob): Promise<HTMLImageElement> {
  * Decodifica la foto già ridotta. Le foto dei telefoni arrivano a 50 megapixel:
  * decodificarle intere chiede centinaia di MB e il browser del telefono può rifiutarsi.
  */
-async function decodifica(file: Blob, avanzamento?: (msg: string) => void): Promise<Sorgente> {
+async function decodifica(file: Blob, lato: number, avanzamento?: (msg: string) => void): Promise<Sorgente> {
   const tentativi: string[] = [];
   if (await forseHeic(file)) {
     try {
@@ -66,7 +67,7 @@ async function decodifica(file: Blob, avanzamento?: (msg: string) => void): Prom
   if (typeof createImageBitmap === "function") {
     if (img && img.naturalWidth && img.naturalHeight) {
       const { naturalWidth: w, naturalHeight: h } = img;
-      const s = LATO_IMMAGINE / Math.max(w, h);
+      const s = lato / Math.max(w, h);
       if (s < 1) {
         // Si fissa un solo lato: l'altro segue le proporzioni, comunque sia ruotata la foto.
         const lato = w >= h ? { resizeWidth: Math.round(w * s) } : { resizeHeight: Math.round(h * s) };
@@ -114,11 +115,16 @@ function ridimensiona(sorgente: Sorgente, lato: number, qualita: number): Promis
 }
 
 /** Una foto del telefono pesa 3-15 MB: la si riduce a ~300 KB più una miniatura. */
-export async function preparaFoto(file: File | Blob, avanzamento?: (msg: string) => void): Promise<FotoPreparata> {
+export async function preparaFoto(
+  file: File | Blob,
+  avanzamento?: (msg: string) => void,
+  /** Le foto del menu restano più grandi: il testo piccolo deve restare leggibile. */
+  { lato = LATO_IMMAGINE, qualita = 0.82 }: { lato?: number; qualita?: number } = {},
+): Promise<FotoPreparata> {
   const nome = file instanceof File ? file.name : "foto";
   try {
-    const sorgente = await decodifica(file, avanzamento);
-    const grande = await ridimensiona(sorgente, LATO_IMMAGINE, 0.82);
+    const sorgente = await decodifica(file, lato, avanzamento);
+    const grande = await ridimensiona(sorgente, lato, qualita);
     const mini = await ridimensiona(sorgente, LATO_MINIATURA, 0.75);
     if ("close" in sorgente) sorgente.close();
     return { immagine: grande.blob, miniatura: mini.blob, larghezza: grande.w, altezza: grande.h };

@@ -61,6 +61,7 @@ h1 { font: 600 34px/1.1 var(--serif); letter-spacing: -0.01em; margin: 8px 0 0; 
 .voce h3 { font: 600 19px/1.25 var(--serif); margin: 0; }
 .voce-dove { margin: 3px 0 0; font-size: 14px; color: var(--inchiostro-2); display: flex; gap: 8px; flex-wrap: wrap; }
 .voce-commento { margin: 8px 0 0; font: 15px/1.45 var(--serif); color: var(--inchiostro); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.voce-presi { margin: 8px 0 0; font-size: 14px; color: var(--inchiostro-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .voce-foto { width: 76px; height: 76px; border-radius: 8px; object-fit: cover; flex: none; background: var(--carta); }
 .voce-foto.vuota { display: block; }
 .distanza { font-size: 13px; font-weight: 600; color: var(--inchiostro); white-space: nowrap; }
@@ -170,11 +171,75 @@ h1 { font: 600 34px/1.1 var(--serif); letter-spacing: -0.01em; margin: 8px 0 0; 
 
 .elimina { display: inline-flex; align-items: center; gap: 6px; margin-top: 28px; border: 0; background: none; color: var(--errore); font-size: 15px; padding: 8px 0; }
 
+/* Carosello delle foto */
+.carosello { position: relative; }
+.carosello-pista { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; border-radius: 12px; scrollbar-width: none; overscroll-behavior-x: contain; background: #dfe4e1; }
+.carosello-pista::-webkit-scrollbar { display: none; }
+.carosello-foto { flex: 0 0 100%; min-width: 0; aspect-ratio: 4 / 3; scroll-snap-align: center; scroll-snap-stop: always; border: 0; padding: 0; background: none; display: block; }
+.carosello-foto img { width: 100%; height: 100%; display: block; }
+.carosello-conto { position: absolute; top: 10px; right: 10px; background: rgb(15 20 24 / 0.62); color: #fff; font-size: 13px; font-weight: 600; padding: 3px 9px; border-radius: 12px; }
+.carosello-freccia { position: absolute; top: calc(50% - 18px); transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgb(255 255 255 / 0.9); color: var(--inchiostro); display: grid; place-items: center; box-shadow: 0 1px 4px rgb(0 0 0 / 0.2); }
+.carosello-freccia.sinistra { left: 10px; }
+.carosello-freccia.destra { right: 10px; }
+.carosello-punti { display: flex; justify-content: center; gap: 6px; padding-top: 10px; }
+.carosello-punti span { width: 7px; height: 7px; border-radius: 50%; background: var(--riga-forte); }
+.carosello-punti span[data-on="true"] { background: var(--inchiostro); }
+@media (hover: none) { .carosello-freccia { display: none; } }
+.aggiungi-altre { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--inchiostro-2); font-weight: 600; font-size: 15px; padding: 6px 0; cursor: pointer; }
+
+/* Menu: le voci si spuntano come su una comanda */
+.menu-posto { margin-top: 26px; }
+.menu-testa { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+.menu-testa h2 { font: 600 21px/1.25 var(--serif); margin: 0; }
+.menu-data { font-size: 13px; color: var(--tenue); }
+.menu-azioni { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+.menu-azioni .secondario { height: 44px; font-size: 15px; padding: 0 14px; border-radius: 12px; cursor: pointer; }
+.menu-link { margin-bottom: 12px; }
+.menu-foto { display: flex; gap: 8px; align-items: center; overflow-x: auto; padding: 4px 0 8px; scrollbar-width: none; }
+.menu-foto .testuale { flex: none; margin-left: 4px; }
+.avanzamento { background: var(--cartoncino); border: 1px solid var(--riga); border-radius: 12px; padding: 12px 14px; margin: 8px 0; }
+.avanzamento p { margin: 8px 0 0; font-size: 14px; color: var(--inchiostro-2); }
+.avanzamento-barra { height: 6px; border-radius: 3px; background: var(--carta); overflow: hidden; }
+.avanzamento-barra span { display: block; height: 100%; background: var(--inchiostro); border-radius: 3px; transition: width 0.3s; }
+.problema .secondario { height: 42px; font-size: 15px; }
+.menu-strumenti { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 4px; }
+.menu-gruppo { margin-top: 14px; }
+.menu-sezione { font: 600 13.5px/1.3 var(--sans); color: var(--inchiostro-2); margin: 0 0 6px; padding-left: 2px; }
+.voci-menu { list-style: none; margin: 0; padding: 0; background: var(--cartoncino); border: 1px solid var(--riga); border-radius: 12px; overflow: hidden; }
+.voci-menu li + li { border-top: 1px solid var(--riga); }
+.voce-menu { display: flex; align-items: center; gap: 12px; padding: 11px 14px; min-height: 52px; cursor: pointer; }
+.voce-menu input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.spunta { flex: none; width: 26px; height: 26px; border-radius: 7px; border: 1.8px solid var(--riga-forte); display: grid; place-items: center; color: transparent; background: var(--cartoncino); }
+.voce-menu[data-preso="true"] { background: color-mix(in srgb, var(--cat, #c23b2e) 7%, white); }
+.voce-menu[data-preso="true"] .spunta { background: var(--cat, #c23b2e); border-color: var(--cat, #c23b2e); color: #fff; }
+.voce-menu input:focus-visible + .spunta { outline: 2px solid var(--inchiostro); outline-offset: 2px; }
+.voce-menu-testo { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.voce-menu-nome { font: 16px/1.35 var(--serif); }
+.voce-menu[data-preso="true"] .voce-menu-nome { font-weight: 600; }
+.voce-menu-descrizione { font-size: 13.5px; color: var(--inchiostro-2); }
+.prezzo { flex: none; font-variant-numeric: tabular-nums; font-size: 15px; color: var(--inchiostro-2); white-space: nowrap; }
+.voce-modifica { display: flex; gap: 8px; align-items: center; padding: 8px 10px; }
+.voce-modifica input { height: 40px; border: 1px solid var(--riga); border-radius: 9px; padding: 0 10px; min-width: 0; flex: 1; background: var(--cartoncino); }
+.voce-modifica .prezzo-campo { flex: 0 0 70px; text-align: right; }
+.togli { flex: none; width: 40px; height: 40px; border: 0; background: none; color: var(--errore); display: grid; place-items: center; }
+.aggiungi-voce { margin-top: 12px; height: 44px; font-size: 15px; }
+.link-menu { display: inline-block; margin-top: 6px; }
+/* Il riepilogo è un foglietto di comanda: quello che avete preso, con la somma */
+.comanda { background: var(--cartoncino); border: 1px solid var(--riga); border-radius: 4px 4px 12px 12px; padding: 14px 16px 12px; margin: 4px 0 12px; border-top: 3px solid var(--cat, #c23b2e); }
+.comanda-titolo { margin: 0 0 6px; font-weight: 600; font-size: 14px; color: var(--inchiostro-2); }
+.comanda ul { list-style: none; margin: 0; padding: 0; }
+.comanda li { display: flex; justify-content: space-between; gap: 12px; font: 16px/1.6 var(--serif); }
+.comanda-somma { display: flex; justify-content: space-between; margin: 8px 0 0; padding-top: 8px; border-top: 1px dashed var(--riga-forte); font-weight: 600; }
+.comanda-somma .prezzo { color: var(--inchiostro); font-size: 16px; }
+
 /* Visore delle foto */
 .visore { position: fixed; inset: 0; background: #0d1114; z-index: 1000; display: flex; flex-direction: column; color: #fff; }
 .visore-barra { display: flex; align-items: center; justify-content: space-between; padding: calc(var(--alto) + 8px) 8px 8px; }
 .visore-barra button { border: 0; background: none; color: #fff; width: 48px; height: 48px; display: grid; place-items: center; }
-.visore img { flex: 1; min-height: 0; width: 100%; object-fit: contain; padding-bottom: var(--basso); }
+.visore-pista { flex: 1; min-height: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; }
+.visore-pista::-webkit-scrollbar { display: none; }
+.visore-foto { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always; display: grid; padding-bottom: var(--basso); }
+.visore-foto img { width: 100%; height: 100%; min-height: 0; }
 
 .leaflet-container { font: 13px var(--sans); }
 

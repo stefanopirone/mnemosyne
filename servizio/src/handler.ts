@@ -1,4 +1,5 @@
 import type { ConfigServizio } from "./config.js";
+import { ErroreMenu, leggiMenuDaLink } from "./menu.js";
 import { ErroreRichiesta, cerca, daLink, vicino } from "./servizi.js";
 import type { FetchFn } from "./tipi.js";
 
@@ -8,6 +9,7 @@ import type { FetchFn } from "./tipi.js";
  *   POST /vicino  { "lat": 44.49, "lng": 11.34, "raggio"?: 120 }   "Sono qui"
  *   POST /cerca   { "testo": "Osteria ...", "lat"?: ..., "lng"?: ... }
  *   POST /link    { "url": "https://..." }                          Maps, TripAdvisor, Booking, TheFork, sito
+ *   POST /menu    { "url": "https://..." }                          voci del menu da una pagina web
  *   GET  /salute
  *
  * Tutte rispondono { candidati: Candidato[], note: string[] } (più "letto" per /link).
@@ -26,7 +28,7 @@ export function creaHandler(config: ConfigServizio, fetchFn: FetchFn = (i, init)
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const { pathname } = new URL(req.url);
     if (pathname === "/salute" && req.method === "GET") return json({ ok: true, google: Boolean(config.googlePlacesApiKey) });
-    if (req.method !== "POST" || !["/vicino", "/cerca", "/link"].includes(pathname)) return json({ errore: "Non trovato" }, 404);
+    if (req.method !== "POST" || !["/vicino", "/cerca", "/link", "/menu"].includes(pathname)) return json({ errore: "Non trovato" }, 404);
 
     if (config.tokenAccesso && req.headers.get("authorization") !== `Bearer ${config.tokenAccesso}`) {
       return json({ errore: "Non autorizzato" }, 401);
@@ -42,9 +44,11 @@ export function creaHandler(config: ConfigServizio, fetchFn: FetchFn = (i, init)
     try {
       if (pathname === "/vicino") return json(await vicino(c.lat, c.lng, c.raggio, deps));
       if (pathname === "/cerca") return json(await cerca(c.testo, c.lat, c.lng, deps));
+      if (pathname === "/menu") return json(await leggiMenuDaLink(c.url, deps));
       return json(await daLink(c.url, deps));
     } catch (e) {
       if (e instanceof ErroreRichiesta) return json({ errore: e.message }, 400);
+      if (e instanceof ErroreMenu) return json({ errore: e.message, motivo: e.motivo }, 422);
       return json({ errore: "Errore interno", dettaglio: String(e) }, 500);
     }
   };
