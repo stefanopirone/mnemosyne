@@ -3,7 +3,8 @@ import { vociDaTesto, type VoceLetta } from "../../../servizio/src/menu";
 import { ErroreLetturaMenu, api } from "../api";
 import { aggiornaMenu, aggiungiFoto, leggiFoto, menuVuoto, nuovoId } from "../archivio";
 import { LATO_MENU, preparaFoto } from "../foto";
-import { unisci } from "../menu";
+import { ErroreImportazione, leggiImportazione } from "../importa";
+import { sostituisci, unisci } from "../menu";
 import { ErrorePdf, leggiPdf, scaricaPdf } from "../pdf";
 import { formattaData, oggi } from "../formato";
 import type { Menu, Posto, VoceMenu } from "../tipi";
@@ -38,6 +39,10 @@ export function MenuPosto({ posto, onAggiornato, onApriFoto }: Props) {
   const [erroreLink, setErroreLink] = useState<string>();
   const [soloPresi, setSoloPresi] = useState(false);
   const [modifica, setModifica] = useState(false);
+  const [importaAperto, setImportaAperto] = useState(false);
+  const [testoImporta, setTestoImporta] = useState("");
+  const [modoImporta, setModoImporta] = useState<"sostituisci" | "aggiungi">("sostituisci");
+  const [erroreImporta, setErroreImporta] = useState<string>();
 
   const salva = async (modifica: (m: Menu) => Menu) => onAggiornato(await aggiornaMenu(posto.id, modifica));
 
@@ -163,6 +168,23 @@ export function MenuPosto({ posto, onAggiornato, onApriFoto }: Props) {
   };
 
   const cambiaVoci = (f: (voci: VoceMenu[]) => VoceMenu[]) => salva((m) => ({ ...m, voci: f(m.voci) }));
+  const importa = async (contenuto: string) => {
+    try {
+      const { voci } = leggiImportazione(contenuto);
+      await salva((m) => ({
+        ...m,
+        voci: m.voci.length && modoImporta === "sostituisci" ? sostituisci(m.voci, voci) : unisci(m.voci, voci),
+        lettoIl: oggi(),
+      }));
+      setImportaAperto(false);
+      setTestoImporta("");
+      setErroreImporta(undefined);
+      setLavoro({ fase: "fermo" });
+    } catch (e) {
+      setErroreImporta(e instanceof ErroreImportazione ? e.message : `Importazione non riuscita: ${(e as Error).message}`);
+    }
+  };
+
   const spunta = (id: string) => cambiaVoci((vs) => vs.map((v) => (v.id === id ? { ...v, preso: !v.preso } : v)));
   const cambiaVoce = (id: string, c: Partial<VoceMenu>) => cambiaVoci((vs) => vs.map((v) => (v.id === id ? { ...v, ...c } : v)));
   const togliVoce = (id: string) => cambiaVoci((vs) => vs.filter((v) => v.id !== id));
@@ -225,6 +247,9 @@ export function MenuPosto({ posto, onAggiornato, onApriFoto }: Props) {
         <button class="secondario" aria-expanded={linkAperto} onClick={() => setLinkAperto(!linkAperto)}>
           <Icona nome="link" dim={18} /> Da un link
         </button>
+        <button class="secondario" aria-expanded={importaAperto} onClick={() => setImportaAperto(!importaAperto)}>
+          <Icona nome="piu" dim={18} /> Importa
+        </button>
         <input
           id="input-menu"
           class="sr-only"
@@ -258,6 +283,66 @@ export function MenuPosto({ posto, onAggiornato, onApriFoto }: Props) {
             </button>
           </div>
           {erroreLink && <p class="errore-campo">{erroreLink}</p>}
+        </form>
+      )}
+
+      {importaAperto && (
+        <form
+          class="importa"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void importa(testoImporta);
+          }}
+        >
+          <label for="testo-importa" class="etichetta">
+            Incolla le voci o scegli il file
+          </label>
+          <p class="aiuto">Il testo o il file che ti ha preparato Claude in chat.</p>
+          <textarea
+            id="testo-importa"
+            rows={5}
+            value={testoImporta}
+            placeholder='{ "voci": [ { "sezione": "Primi", "nome": "…", "prezzo": "14" } ] }'
+            aria-invalid={Boolean(erroreImporta)}
+            onInput={(e) => {
+              setTestoImporta(e.currentTarget.value);
+              setErroreImporta(undefined);
+            }}
+          />
+          {menu.voci.length > 0 && (
+            <fieldset class="scelta-importa">
+              <legend class="sr-only">Cosa fare con le voci che ci sono già</legend>
+              <label>
+                <input type="radio" name="modo-importa" checked={modoImporta === "sostituisci"} onChange={() => setModoImporta("sostituisci")} />
+                Sostituisci le {menu.voci.length} voci attuali
+              </label>
+              <label>
+                <input type="radio" name="modo-importa" checked={modoImporta === "aggiungi"} onChange={() => setModoImporta("aggiungi")} />
+                Aggiungi a quelle attuali
+              </label>
+              <p class="aiuto">Le spunte restano sui piatti che c'erano già.</p>
+            </fieldset>
+          )}
+          {erroreImporta && <p class="errore-campo">{erroreImporta}</p>}
+          <div class="azioni-importa">
+            <label class="secondario" for="file-voci" role="button" tabIndex={0}>
+              Scegli file
+            </label>
+            <input
+              id="file-voci"
+              class="sr-only"
+              type="file"
+              onChange={async (e) => {
+                const f = e.currentTarget.files?.[0];
+                e.currentTarget.value = "";
+                if (f) await importa(await f.text());
+              }}
+            />
+            <button class="primario" type="submit">
+              Importa il testo
+            </button>
+          </div>
         </form>
       )}
 

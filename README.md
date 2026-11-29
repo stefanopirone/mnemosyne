@@ -69,6 +69,12 @@ Il tasto indietro di Android funziona già: la navigazione usa la history.
 ## Note
 
 - **Lettura del menu**: dalle foto con Tesseract (OCR in italiano) direttamente sul telefono; al primo uso scarica circa 6 MB, poi resta in cache e funziona anche offline. Dai PDF (link o file) con pdf.js: testo preso dalle pagine, colonne riconosciute, OCR per le pagine fatte di immagini; le pagine restano salvate come foto del menu. Dai siti: dati schema.org se ci sono, altrimenti le righe con un prezzo. Se un sito o un PDF non si lascia scaricare dal telefono, l'app suggerisce screenshot o download e "Foto o PDF". Le regole di lettura sono in `servizio/src/menu.ts`.
+- **Importare le voci**: nella sezione menu, "Importa" accetta un file o testo incollato. Formato consigliato (lo prepara Claude in chat dal PDF o dalle foto del menu):
+  ```json
+  { "cassetto": "menu", "locale": "Nome del locale", "voci": [
+    { "sezione": "Primi", "nome": "Tortellini in brodo", "descrizione": "di cappone", "prezzo": "14" } ] }
+  ```
+  Va bene anche il solo elenco `[ … ]` o testo semplice. Se il menu ha già delle voci si può sostituirle o aggiungere; le spunte restano sui piatti con lo stesso nome.
 - **Prima pubblicazione**: in Settings → Pages del repository, Source = "GitHub Actions". Poi ogni push su main aggiorna l'app.
 - **Mappa**: usa le tile di OpenStreetMap, che vanno bene per un uso personale leggero. Se le vedete bloccate dentro l'app, imposta `VITE_TILES_URL` con un fornitore che dà una chiave gratuita.
 - **Costi Google**: "Sono qui" e ogni ricerca sono una chiamata a Places. La field mask chiede solo i campi necessari (niente sito web, orari o recensioni), che sono quelli che costano di più.

@@ -77,3 +77,22 @@ describe("menu del posto", () => {
     expect(senzaFoto.menu!.foto).toEqual([conMenu.menu!.foto[1]]);
   });
 });
+
+describe("importazione nel menu", () => {
+  it("sostituisci: voci pulite al posto di quelle lette male, spunte conservate", async () => {
+    const { sostituisci } = await import("../src/menu");
+    const vecchie = [
+      { id: "a", nome: "Tagliere di", prezzo: "18", preso: false },
+      { id: "b", nome: "Tagliatelle al ragù", prezzo: "14", preso: true },
+    ];
+    const nuove = sostituisci(vecchie, [
+      { nome: "Tagliere di mortadella", prezzo: "18", sezione: "Taglieri" },
+      { nome: "Tagliatelle al ragù", prezzo: "14", sezione: "Paste fatte in casa" },
+      { nome: "Tagliatelle al ragù", prezzo: "14" },
+    ]);
+    expect(nuove.map((v) => [v.nome, v.preso, v.sezione])).toEqual([
+      ["Tagliere di mortadella", false, "Taglieri"],
+      ["Tagliatelle al ragù", true, "Paste fatte in casa"],
+    ]);
+  });
+});
