@@ -69,18 +69,40 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
     if (!files?.length) return;
     const elenco = [...files];
     const pronte = [];
+    const scartate: string[] = [];
     try {
+      // Una foto che non si apre non blocca le altre.
       for (const [i, f] of elenco.entries()) {
         setCaricoFoto(elenco.length > 1 ? `Preparo la foto ${i + 1} di ${elenco.length}…` : "Preparo la foto…");
-        pronte.push(await preparaFoto(f));
+        try {
+          pronte.push(await preparaFoto(f));
+        } catch (e) {
+          scartate.push((e as Error).message);
+        }
       }
-      setPosto(await aggiungiFoto(id, pronte));
-      onCambiato();
-      setCaricoFoto(undefined);
-    } catch {
-      setCaricoFoto("Questa foto non si apre. Prova con un'altra o fai uno screenshot.");
+      if (pronte.length) {
+        try {
+          setPosto(await aggiungiFoto(id, pronte));
+          onCambiato();
+        } catch (e) {
+          setCaricoFoto(`Le foto sono pronte ma non riesco a salvarle sul telefono: ${(e as Error).message}`);
+          return;
+        }
+      }
+      setCaricoFoto(
+        scartate.length
+          ? `${scartate.length === 1 ? "Questa foto non si apre" : `${scartate.length} foto non si aprono`}: ${scartate.join(" — ")}`
+          : undefined,
+      );
     } finally {
       if (inputFoto.current) inputFoto.current.value = "";
+    }
+  };
+
+  const apriConTastiera = (e: KeyboardEvent) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      inputFoto.current?.click();
     }
   };
 
@@ -116,10 +138,10 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
             <Miniatura id={prima} classe="riempi" />
           </button>
         ) : (
-          <button class="foto-vuota" onClick={() => inputFoto.current?.click()}>
+          <label class="foto-vuota" for="input-foto" role="button" tabIndex={0} onKeyDown={apriConTastiera}>
             <Icona nome="foto" dim={28} />
             <span>Aggiungi la prima foto</span>
-          </button>
+          </label>
         )}
         {prima && (
           <div class="striscia">
@@ -128,17 +150,19 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
                 <Miniatura id={f} classe="riempi" />
               </button>
             ))}
-            <button class="foto-piccola aggiungi-foto" onClick={() => inputFoto.current?.click()} aria-label="Aggiungi foto">
+            <label class="foto-piccola aggiungi-foto" for="input-foto" role="button" tabIndex={0} aria-label="Aggiungi foto" onKeyDown={apriConTastiera}>
               <Icona nome="piu" />
-            </button>
+            </label>
           </div>
         )}
+        {/* Input reale ma invisibile, aperto dalle etichette: più affidabile di un click via codice nelle app installate. */}
         <input
           ref={inputFoto}
+          id="input-foto"
+          class="sr-only"
           type="file"
           accept="image/*"
           multiple
-          hidden
           onChange={(e) => caricaFoto(e.currentTarget.files)}
         />
         {caricoFoto && <p class="aiuto">{caricoFoto}</p>}
