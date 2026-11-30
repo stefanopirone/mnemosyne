@@ -77,6 +77,17 @@ h1 { font: 600 34px/1.1 var(--serif); letter-spacing: -0.01em; margin: 8px 0 0; 
 .voce { position: relative; display: block; width: 100%; text-align: left; background: var(--cartoncino); border: 1px solid var(--riga); border-radius: 2px 12px 12px 12px; padding: 14px 14px 14px 16px; }
 .voce:active { background: #f8faf9; }
 .voce .linguetta { position: absolute; left: -1px; top: -23px; }
+/* Il segnalibro spunta dal bordo alto del cartoncino, come un nastrino tra le pagine */
+:root { --segnalibro: #b7791f; }
+.segnalibro { position: absolute; right: 26px; top: -15px; width: 16px; height: 27px; fill: var(--segnalibro); filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.2)); }
+.filtro-preferiti { display: inline-flex; align-items: center; gap: 6px; }
+.filtro-preferiti svg { color: var(--segnalibro); }
+.filtro-preferiti[aria-pressed="true"] { background: var(--segnalibro); border-color: var(--segnalibro); color: #fff; }
+.filtro-preferiti[aria-pressed="true"] svg { color: #fff; }
+.filtri .filtro-preferiti { margin-right: 6px; }
+.segna-preferito { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--riga-forte); background: var(--cartoncino); border-radius: 18px; height: 36px; padding: 0 14px 0 10px; font-size: 14.5px; color: var(--inchiostro-2); }
+.segna-preferito[aria-pressed="true"] { border-color: var(--segnalibro); color: var(--inchiostro); }
+.segna-preferito svg { color: var(--segnalibro); }
 .voce-corpo { display: flex; gap: 12px; align-items: flex-start; }
 .voce-testo { flex: 1; min-width: 0; }
 .voce h3 { font: 600 19px/1.25 var(--serif); margin: 0; }
@@ -133,7 +144,7 @@ h1 { font: 600 34px/1.1 var(--serif); letter-spacing: -0.01em; margin: 8px 0 0; 
 .testuale { border: 0; background: none; color: var(--inchiostro-2); text-decoration: underline; text-underline-offset: 3px; padding: 14px 0; font-size: 15px; }
 
 /* Aggiungi */
-.barra-alta { display: flex; align-items: center; min-height: 44px; }
+.barra-alta { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
 .indietro { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 8px 8px 8px 0; font-size: 16px; color: var(--inchiostro-2); }
 .schede-modo { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #e1e6e3; padding: 4px; border-radius: 14px; margin: 8px 0 18px; }
 .schede-modo button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 42px; border: 0; border-radius: 11px; background: none; color: var(--inchiostro-2); font-weight: 600; font-size: 15px; }

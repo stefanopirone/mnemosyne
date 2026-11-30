@@ -21,7 +21,8 @@ const contiene = (tutte: string[], cercate: string[]) => cercate.every((w) => tu
 /** Dell'indirizzo conta la forma pulita (via, CAP, città): regioni e quartieri di OpenStreetMap darebbero falsi risultati. */
 const indirizzoPulito = (s: string | undefined) => formattaIndirizzo(scomponiIndirizzo(s)) ?? s;
 
-const paroleBase = (p: Posto) => parole(p.nome, indirizzoPulito(p.indirizzo), p.commento, p.nota, p.fonte, p.tipo, nomeCategoria(p.categoria));
+const paroleBase = (p: Posto) =>
+  parole(p.nome, indirizzoPulito(p.indirizzo), p.commento, p.nota, p.fonte, p.tipo, nomeCategoria(p.categoria), p.preferito ? "preferito preferiti" : undefined);
 
 const paroleMenu = (p: Posto) => parole(...(p.menu?.voci ?? []).flatMap((v) => [v.nome, v.sezione, v.descrizione]));
 

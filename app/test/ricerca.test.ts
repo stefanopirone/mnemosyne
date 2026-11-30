@@ -62,6 +62,11 @@ describe("ricerca", () => {
     expect(stessaCitta(roma, "Bologna")).toBe(false);
   });
 
+  it("\"preferiti\" trova i posti col segnalibro", () => {
+    expect(corrisponde({ ...hotel, preferito: true }, paroleRicerca("preferiti"))).toBe(true);
+    expect(corrisponde(hotel, paroleRicerca("preferiti"))).toBe(false);
+  });
+
   it("ordina per voto e per distanza", () => {
     expect(ordina([baracca, roma, hotel], "voto").map((p) => p.nome)).toEqual(["Hotel Porta San Mamolo", "Baracca e Burattini", "Roscioli"]);
     const qui = { lat: 44.4986, lng: 11.349, accuratezza: 10 };

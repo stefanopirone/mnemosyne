@@ -36,6 +36,7 @@ export function Elenco({ posti: tutti, sezione, onSezione, onApri, onSonoQui, on
   const daProvare = sezione === "desideri";
   const [filtro, setFiltro] = useState<Categoria | "tutti">("tutti");
   const [testo, setTesto] = useState("");
+  const [soloPreferiti, setSoloPreferiti] = useState(false);
   const [citta, setCitta] = useState("");
   const [vista, setVista] = useState<"lista" | "mappa">("lista");
   const [qui, setQui] = useState<Posizione>();
@@ -50,10 +51,14 @@ export function Elenco({ posti: tutti, sezione, onSezione, onApri, onSonoQui, on
   const visibili = useMemo(() => {
     const base = cercando ? tutti : posti;
     const lista = base.filter(
-      (p) => (filtro === "tutti" || p.categoria === filtro) && (!citta || stessaCitta(p, citta)) && corrisponde(p, cercate),
+      (p) =>
+        (filtro === "tutti" || p.categoria === filtro) &&
+        (!soloPreferiti || p.preferito) &&
+        (!citta || stessaCitta(p, citta)) &&
+        corrisponde(p, cercate),
     );
     return ordina(lista, ordine, qui);
-  }, [tutti, posti, cercando, cercate, filtro, citta, ordine, qui]);
+  }, [tutti, posti, cercando, cercate, filtro, soloPreferiti, citta, ordine, qui]);
 
   const gruppi = useMemo(() => {
     if (!cercando) return [];
@@ -77,9 +82,10 @@ export function Elenco({ posti: tutti, sezione, onSezione, onApri, onSonoQui, on
     }
   };
 
-  const filtriAttivi = filtro !== "tutti" || citta !== "";
+  const filtriAttivi = filtro !== "tutti" || citta !== "" || soloPreferiti;
   const azzera = () => {
     setFiltro("tutti");
+    setSoloPreferiti(false);
     setCitta("");
     setTesto("");
   };
@@ -123,6 +129,11 @@ export function Elenco({ posti: tutti, sezione, onSezione, onApri, onSonoQui, on
               />
             </label>
             <div class="filtri" role="group" aria-label="Categoria">
+              {tutti.some((p) => p.preferito) && (
+                <button class="filtro filtro-preferiti" aria-pressed={soloPreferiti} onClick={() => setSoloPreferiti(!soloPreferiti)}>
+                  <Icona nome="segnalibro" piena dim={14} /> Preferiti
+                </button>
+              )}
               <button class="filtro" aria-pressed={filtro === "tutti"} onClick={() => setFiltro("tutti")}>
                 Tutti
               </button>
@@ -245,6 +256,11 @@ function VoceElenco({ p, cercate, qui, onApri }: { p: Posto; cercate: string[]; 
     <li>
       <button class="voce" data-cat={p.categoria} data-desiderato={daProvare} onClick={() => onApri(p.id)}>
         <Linguetta categoria={p.categoria} testo={p.tipo} />
+        {p.preferito && (
+          <svg class="segnalibro" viewBox="0 0 18 30" role="img" aria-label="Preferito">
+            <path d="M0 0h18v30l-9-6.5L0 30z" />
+          </svg>
+        )}
         <div class="voce-corpo">
           <div class="voce-testo">
             <h3>{p.nome}</h3>

@@ -26,6 +26,8 @@ export interface Posto {
   commento: string;
   /** 1-5, facoltativo. */
   voto?: number;
+  /** Il segnalibro: i posti da ritrovare per primi. */
+  preferito?: boolean;
   /** Data della visita, AAAA-MM-GG. */
   visitatoIl?: string;
   /** Id delle foto, in ordine. */
