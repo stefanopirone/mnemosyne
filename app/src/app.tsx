@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { chiediPersistenza, elencaPosti } from "./archivio";
+import { aggiornaPosto, chiediPersistenza, elencaPosti } from "./archivio";
 import { Aggiungi, type Modo } from "./componenti/Aggiungi";
 import { Elenco } from "./componenti/Elenco";
 import { Scheda } from "./componenti/Scheda";
@@ -28,6 +28,14 @@ export function App() {
   };
 
   const ricarica = useCallback(() => void elencaPosti().then(setPosti), []);
+  // Il cuore cambia subito sullo schermo; il salvataggio segue.
+  const preferito = useCallback(
+    (id: string, valore: boolean) => {
+      setPosti((ps) => ps.map((p) => (p.id === id ? { ...p, preferito: valore } : p)));
+      void aggiornaPosto(id, { preferito: valore }).finally(ricarica);
+    },
+    [ricarica],
+  );
 
   useEffect(() => {
     ricarica();
@@ -71,6 +79,7 @@ export function App() {
       sezione={sezione}
       onSezione={cambiaSezione}
       onApri={(id) => vai({ tipo: "scheda", id })}
+      onPreferito={preferito}
       onSonoQui={() => vai({ tipo: "aggiungi", modo: "qui", desiderato: sezione === "desideri" })}
       onAggiungi={() => vai({ tipo: "aggiungi", modo: "nome", desiderato: sezione === "desideri" })}
     />

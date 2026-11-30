@@ -10,8 +10,8 @@ export function Linguetta({ categoria, testo }: { categoria: Categoria; testo?: 
   );
 }
 
-/** Il voto ha la forma del posto: posate dove si mangia, letto dove si dorme, stella per le cose da fare, cuore per il resto. */
-export const ICONA_VOTO: Record<Categoria, NomeIcona> = { cibo: "posate", dormire: "letto", da_fare: "stella", altro: "cuore" };
+/** Il voto ha la forma del posto: posate dove si mangia, letto dove si dorme, stella per il resto (il cuore è dei preferiti). */
+export const ICONA_VOTO: Record<Categoria, NomeIcona> = { cibo: "posate", dormire: "letto", da_fare: "stella", altro: "stella" };
 
 export function VotoIcone({ categoria, voto, dim = 16 }: { categoria: Categoria; voto?: number; dim?: number }) {
   if (!voto) return null;

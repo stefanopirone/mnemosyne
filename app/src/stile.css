@@ -77,17 +77,24 @@ h1 { font: 600 34px/1.1 var(--serif); letter-spacing: -0.01em; margin: 8px 0 0; 
 .voce { position: relative; display: block; width: 100%; text-align: left; background: var(--cartoncino); border: 1px solid var(--riga); border-radius: 2px 12px 12px 12px; padding: 14px 14px 14px 16px; }
 .voce:active { background: #f8faf9; }
 .voce .linguetta { position: absolute; left: -1px; top: -23px; }
-/* Il segnalibro spunta dal bordo alto del cartoncino, come un nastrino tra le pagine */
-:root { --segnalibro: #b7791f; }
-.segnalibro { position: absolute; right: 26px; top: -15px; width: 16px; height: 27px; fill: var(--segnalibro); filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.2)); }
+/* Il cuore dei preferiti, in basso a destra su ogni scheda: si tocca senza aprire il posto */
+:root { --cuore: #d23f57; }
+.cuore-voce { position: absolute; right: 4px; bottom: 4px; width: 46px; height: 46px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--tenue); -webkit-tap-highlight-color: transparent; }
+.cuore-voce[aria-pressed="true"] { color: var(--cuore); }
+.cuore-voce[aria-pressed="true"] svg { animation: battito 0.3s ease-out; }
+@keyframes battito { 45% { transform: scale(1.28); } }
+@media (prefers-reduced-motion: reduce) { .cuore-voce svg { animation: none !important; } }
+/* Spazio per il cuore: sotto la foto, oppure a destra del testo quando la foto non c'è */
+.voce:has(.voce-foto) { min-height: 142px; }
+.voce-corpo:not(:has(.voce-foto)) .voce-testo { padding-right: 34px; }
 .filtro-preferiti { display: inline-flex; align-items: center; gap: 6px; }
-.filtro-preferiti svg { color: var(--segnalibro); }
-.filtro-preferiti[aria-pressed="true"] { background: var(--segnalibro); border-color: var(--segnalibro); color: #fff; }
+.filtro-preferiti svg { color: var(--cuore); }
+.filtro-preferiti[aria-pressed="true"] { background: var(--cuore); border-color: var(--cuore); color: #fff; }
 .filtro-preferiti[aria-pressed="true"] svg { color: #fff; }
 .filtri .filtro-preferiti { margin-right: 6px; }
 .segna-preferito { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--riga-forte); background: var(--cartoncino); border-radius: 18px; height: 36px; padding: 0 14px 0 10px; font-size: 14.5px; color: var(--inchiostro-2); }
-.segna-preferito[aria-pressed="true"] { border-color: var(--segnalibro); color: var(--inchiostro); }
-.segna-preferito svg { color: var(--segnalibro); }
+.segna-preferito[aria-pressed="true"] { border-color: var(--cuore); color: var(--inchiostro); }
+.segna-preferito svg { color: var(--cuore); }
 .voce-corpo { display: flex; gap: 12px; align-items: flex-start; }
 .voce-testo { flex: 1; min-width: 0; }
 .voce h3 { font: 600 19px/1.25 var(--serif); margin: 0; }

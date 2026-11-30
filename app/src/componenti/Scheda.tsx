@@ -120,7 +120,7 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
           aria-pressed={!!posto.preferito}
           onClick={() => aggiorna({ preferito: !posto.preferito })}
         >
-          <Icona nome="segnalibro" piena={!!posto.preferito} dim={22} />
+          <Icona nome="cuore" piena={!!posto.preferito} dim={20} />
           {posto.preferito ? "Tra i preferiti" : "Preferito"}
         </button>
       </header>

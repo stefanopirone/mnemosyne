@@ -15,6 +15,7 @@ interface Props {
   sezione: Sezione;
   onSezione: (s: Sezione) => void;
   onApri: (id: string) => void;
+  onPreferito: (id: string, preferito: boolean) => void;
   onSonoQui: () => void;
   onAggiungi: () => void;
 }
@@ -29,7 +30,7 @@ const dominio = (s: string) => {
 const eLink = (s: string) => /^(https?:\/\/|www\.)\S+$/i.test(s.trim());
 const desiderato = (p: Posto) => p.stato === "desiderato";
 
-export function Elenco({ posti: tutti, sezione, onSezione, onApri, onSonoQui, onAggiungi }: Props) {
+export function Elenco({ posti: tutti, sezione, onSezione, onApri, onPreferito, onSonoQui, onAggiungi }: Props) {
   const vissuti = tutti.filter((p) => !desiderato(p));
   const desideri = tutti.filter(desiderato);
   const posti = sezione === "desideri" ? desideri : vissuti;
@@ -91,7 +92,7 @@ export function Elenco({ posti: tutti, sezione, onSezione, onApri, onSonoQui, on
   };
 
   const scheda = (p: Posto) => (
-    <VoceElenco key={p.id} p={p} cercate={cercate} qui={ordine === "vicini" ? qui : undefined} onApri={onApri} />
+    <VoceElenco key={p.id} p={p} cercate={cercate} qui={ordine === "vicini" ? qui : undefined} onApri={onApri} onPreferito={onPreferito} />
   );
 
   return (
@@ -131,7 +132,7 @@ export function Elenco({ posti: tutti, sezione, onSezione, onApri, onSonoQui, on
             <div class="filtri" role="group" aria-label="Categoria">
               {tutti.some((p) => p.preferito) && (
                 <button class="filtro filtro-preferiti" aria-pressed={soloPreferiti} onClick={() => setSoloPreferiti(!soloPreferiti)}>
-                  <Icona nome="segnalibro" piena dim={14} /> Preferiti
+                  <Icona nome="cuore" piena dim={15} /> Preferiti
                 </button>
               )}
               <button class="filtro" aria-pressed={filtro === "tutti"} onClick={() => setFiltro("tutti")}>
@@ -243,7 +244,15 @@ function Nessuno({ testo, onAzzera }: { testo: string; onAzzera: () => void }) {
   );
 }
 
-function VoceElenco({ p, cercate, qui, onApri }: { p: Posto; cercate: string[]; qui?: Posizione; onApri: (id: string) => void }) {
+interface PropsVoce {
+  p: Posto;
+  cercate: string[];
+  qui?: Posizione;
+  onApri: (id: string) => void;
+  onPreferito: (id: string, preferito: boolean) => void;
+}
+
+function VoceElenco({ p, cercate, qui, onApri, onPreferito }: PropsVoce) {
   const daProvare = desiderato(p);
   const citta = localita(p.indirizzo);
   const strada = via(p.indirizzo);
@@ -256,11 +265,6 @@ function VoceElenco({ p, cercate, qui, onApri }: { p: Posto; cercate: string[]; 
     <li>
       <button class="voce" data-cat={p.categoria} data-desiderato={daProvare} onClick={() => onApri(p.id)}>
         <Linguetta categoria={p.categoria} testo={p.tipo} />
-        {p.preferito && (
-          <svg class="segnalibro" viewBox="0 0 18 30" role="img" aria-label="Preferito">
-            <path d="M0 0h18v30l-9-6.5L0 30z" />
-          </svg>
-        )}
         <div class="voce-corpo">
           <div class="voce-testo">
             <h3>{p.nome}</h3>
@@ -298,6 +302,10 @@ function VoceElenco({ p, cercate, qui, onApri }: { p: Posto; cercate: string[]; 
           </div>
           <Miniatura id={p.foto[0]} classe="voce-foto" />
         </div>
+      </button>
+      {/* Fuori dal pulsante della scheda: un tocco sul cuore non apre il posto */}
+      <button class="cuore-voce" aria-pressed={!!p.preferito} aria-label={`Preferito: ${p.nome}`} onClick={() => onPreferito(p.id, !p.preferito)}>
+        <Icona nome="cuore" piena={!!p.preferito} dim={24} />
       </button>
     </li>
   );
