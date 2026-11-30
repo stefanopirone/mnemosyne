@@ -79,6 +79,19 @@ export async function aggiornaMenu(id: string, modifica: (m: Menu) => Menu): Pro
   return nuovo;
 }
 
+/** Un posto "da provare" diventa un posto dove siete stati, oggi. */
+export async function segnaVisitato(id: string, data: string): Promise<Posto> {
+  const d = await apri();
+  const tx = d.transaction("posti", "readwrite");
+  const p = await tx.store.get(id);
+  if (!p) throw new Error("Posto non trovato");
+  const { stato: _stato, ...resto } = p;
+  const nuovo: Posto = { ...resto, visitatoIl: p.visitatoIl ?? data, aggiornatoIl: adesso() };
+  await tx.store.put(nuovo);
+  await tx.done;
+  return nuovo;
+}
+
 export async function eliminaPosto(id: string): Promise<void> {
   const d = await apri();
   const tx = d.transaction(["posti", "foto"], "readwrite");

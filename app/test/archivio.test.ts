@@ -61,16 +61,17 @@ describe("menu del posto", () => {
     const letto = await a.leggiPosto(p.id);
     const tortellini = letto!.menu!.voci[0]!;
     // due spunte "contemporanee": entrambe restano
+    // due tocchi "contemporanei" su piatti diversi: restano entrambi
     await Promise.all([
-      a.aggiornaMenu(p.id, (m) => ({ ...m, voci: m.voci.map((v) => (v.id === tortellini.id ? { ...v, preso: true } : v)) })),
-      a.aggiornaMenu(p.id, (m) => ({ ...m, voci: m.voci.map((v) => (v.nome === "Zuppa inglese" ? { ...v, preso: true } : v)) })),
+      a.aggiornaMenu(p.id, (m) => ({ ...m, voci: m.voci.map((v) => (v.id === tortellini.id ? { ...v, quantita: 3 } : v)) })),
+      a.aggiornaMenu(p.id, (m) => ({ ...m, voci: m.voci.map((v) => (v.nome === "Zuppa inglese" ? { ...v, quantita: 1 } : v)) })),
     ]);
-    // una nuova lettura con una voce già presente (scritta diversa) non la duplica e non toglie la spunta
+    // una nuova lettura con una voce già presente (scritta diversa) non la duplica e non toglie le porzioni
     const dopo = await a.aggiornaMenu(p.id, (m) => ({ ...m, voci: unisci(m.voci, [{ nome: "TORTELLINI IN BRODO", prezzo: "14" }, { nome: "Lasagne", prezzo: "12" }]) }));
-    expect(dopo.menu!.voci.map((v) => [v.nome, v.preso])).toEqual([
-      ["Tortellini in brodo", true],
-      ["Zuppa inglese", true],
-      ["Lasagne", false],
+    expect(dopo.menu!.voci.map((v) => [v.nome, v.quantita])).toEqual([
+      ["Tortellini in brodo", 3],
+      ["Zuppa inglese", 1],
+      ["Lasagne", 0],
     ]);
 
     const senzaFoto = await a.eliminaFoto(p.id, conMenu.menu!.foto[0]!);
@@ -79,20 +80,39 @@ describe("menu del posto", () => {
 });
 
 describe("importazione nel menu", () => {
-  it("sostituisci: voci pulite al posto di quelle lette male, spunte conservate", async () => {
-    const { sostituisci } = await import("../src/menu");
+  it("sostituisci: voci pulite al posto di quelle lette male, porzioni conservate (anche dai dati con la vecchia spunta)", async () => {
+    const { sostituisci, porzioni } = await import("../src/menu");
     const vecchie = [
       { id: "a", nome: "Tagliere di", prezzo: "18", preso: false },
       { id: "b", nome: "Tagliatelle al ragù", prezzo: "14", preso: true },
+      { id: "c", nome: "Caffè", prezzo: "1,50", quantita: 2 },
     ];
     const nuove = sostituisci(vecchie, [
       { nome: "Tagliere di mortadella", prezzo: "18", sezione: "Taglieri" },
       { nome: "Tagliatelle al ragù", prezzo: "14", sezione: "Paste fatte in casa" },
       { nome: "Tagliatelle al ragù", prezzo: "14" },
+      { nome: "Caffè", prezzo: "1,50", sezione: "Bar" },
     ]);
-    expect(nuove.map((v) => [v.nome, v.preso, v.sezione])).toEqual([
-      ["Tagliere di mortadella", false, "Taglieri"],
-      ["Tagliatelle al ragù", true, "Paste fatte in casa"],
+    expect(nuove.map((v) => [v.nome, porzioni(v), v.sezione])).toEqual([
+      ["Tagliere di mortadella", 0, "Taglieri"],
+      ["Tagliatelle al ragù", 1, "Paste fatte in casa"],
+      ["Caffè", 2, "Bar"],
     ]);
+  });
+});
+
+describe("posti da provare", () => {
+  it("restano da provare finché non ci siete stati; poi prendono la data e tengono nota e fonte", async () => {
+    const p = await a.creaPosto({ nome: "Trattoria da provare", categoria: "cibo", stato: "desiderato", nota: "Il bollito", fonte: "https://www.instagram.com/p/x" });
+    expect(p.stato).toBe("desiderato");
+    expect(p.visitatoIl).toBeUndefined();
+    const v = await a.segnaVisitato(p.id, "2026-11-30");
+    expect(v.stato).toBeUndefined();
+    expect("stato" in v).toBe(false);
+    expect(v.visitatoIl).toBe("2026-11-30");
+    expect([v.nota, v.fonte]).toEqual(["Il bollito", "https://www.instagram.com/p/x"]);
+    // una data già scelta a mano non viene sovrascritta
+    const q = await a.creaPosto({ nome: "Altro", categoria: "cibo", stato: "desiderato", visitatoIl: "2026-11-01" });
+    expect((await a.segnaVisitato(q.id, "2026-11-30")).visitatoIl).toBe("2026-11-01");
   });
 });

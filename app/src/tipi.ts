@@ -32,6 +32,12 @@ export interface Posto {
   foto: string[];
   /** Il menu salvato: le voci restano anche se il menu online cambia. */
   menu?: Menu;
+  /** "desiderato" = ancora da provare. Assente = ci siete stati. */
+  stato?: "desiderato";
+  /** Perché ci volete andare. */
+  nota?: string;
+  /** Dove l'avete visto: link al post o all'articolo, oppure testo ("consigliato da…"). */
+  fonte?: string;
   creatoIl: string;
   aggiornatoIl: string;
 }
@@ -42,8 +48,10 @@ export interface VoceMenu {
   prezzo?: string;
   descrizione?: string;
   sezione?: string;
-  /** Spuntata: l'avete ordinata. */
-  preso: boolean;
+  /** Porzioni ordinate: 0 o assente = non ordinata. */
+  quantita?: number;
+  /** Versioni precedenti: spunta sì/no, letta come una porzione. */
+  preso?: boolean;
 }
 
 export interface Menu {

@@ -4,7 +4,7 @@ import { ErroreLetturaMenu, api } from "../api";
 import { aggiornaMenu, aggiungiFoto, leggiFoto, menuVuoto, nuovoId } from "../archivio";
 import { LATO_MENU, preparaFoto } from "../foto";
 import { ErroreImportazione, leggiImportazione } from "../importa";
-import { sostituisci, unisci } from "../menu";
+import { porzioni, sostituisci, unisci } from "../menu";
 import { ErrorePdf, leggiPdf, scaricaPdf } from "../pdf";
 import { formattaData, oggi } from "../formato";
 import type { Menu, Posto, VoceMenu } from "../tipi";
@@ -187,14 +187,23 @@ export function MenuPosto({ posto, onAggiornato, onApriFoto }: Props) {
     }
   };
 
-  const spunta = (id: string) => cambiaVoci((vs) => vs.map((v) => (v.id === id ? { ...v, preso: !v.preso } : v)));
+  /** Porzioni di un piatto: ogni tocco ne aggiunge una, "−" ne toglie una. */
+  const imposta = (id: string, n: number) =>
+    cambiaVoci((vs) =>
+      vs.map((v) => {
+        if (v.id !== id) return v;
+        const { preso: _vecchio, ...resto } = v;
+        return { ...resto, quantita: Math.max(0, Math.min(99, n)) };
+      }),
+    );
   const cambiaVoce = (id: string, c: Partial<VoceMenu>) => cambiaVoci((vs) => vs.map((v) => (v.id === id ? { ...v, ...c } : v)));
   const togliVoce = (id: string) => cambiaVoci((vs) => vs.filter((v) => v.id !== id));
   const nuovaVoce = () =>
-    cambiaVoci((vs) => [...vs, { id: nuovoId(), nome: "", sezione: vs[vs.length - 1]?.sezione, preso: false }]);
+    cambiaVoci((vs) => [...vs, { id: nuovoId(), nome: "", sezione: vs[vs.length - 1]?.sezione, quantita: 0 }]);
 
-  const presi = menu.voci.filter((v) => v.preso);
-  const somma = presi.reduce((t, v) => t + (Number.isFinite(numero(v.prezzo)) ? numero(v.prezzo) : 0), 0);
+  const presi = menu.voci.filter((v) => porzioni(v) > 0);
+  const somma = presi.reduce((t, v) => t + (Number.isFinite(numero(v.prezzo)) ? numero(v.prezzo) * porzioni(v) : 0), 0);
+  const totalePorzioni = presi.reduce((t, v) => t + porzioni(v), 0);
   const visibili = soloPresi && !modifica ? presi : menu.voci;
 
   const sezioni = useMemo(() => {
@@ -218,14 +227,25 @@ export function MenuPosto({ posto, onAggiornato, onApriFoto }: Props) {
 
       {presi.length > 0 && (
         <div class="comanda" aria-live="polite">
-          <p class="comanda-titolo">Avete preso</p>
+          <p class="comanda-titolo">
+            Avete preso{totalePorzioni > presi.length ? ` (${totalePorzioni} porzioni)` : ""}
+          </p>
           <ul>
-            {presi.map((v) => (
-              <li key={v.id}>
-                <span>{v.nome || "Voce senza nome"}</span>
-                {v.prezzo && <span class="prezzo">{mostraPrezzo(v.prezzo)}</span>}
-              </li>
-            ))}
+            {presi.map((v) => {
+              const n = porzioni(v);
+              const unitario = numero(v.prezzo);
+              return (
+                <li key={v.id}>
+                  <span>
+                    {n > 1 && <span class="porzioni">{n} × </span>}
+                    {v.nome || "Voce senza nome"}
+                  </span>
+                  {v.prezzo && (
+                    <span class="prezzo">{Number.isFinite(unitario) ? euro(unitario * n) : `${n > 1 ? `${n} × ` : ""}${mostraPrezzo(v.prezzo)}`}</span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
           {somma > 0 && (
             <p class="comanda-somma">
@@ -241,7 +261,7 @@ export function MenuPosto({ posto, onAggiornato, onApriFoto }: Props) {
 
       {vuoto && (
         <p class="aiuto">
-          Da una foto, da un PDF o da un link: le voci vengono salvate qui e restano anche se il menu online cambia. Poi spunti cosa avete preso.
+          Da una foto, da un PDF o da un link: le voci vengono salvate qui e restano anche se il menu online cambia. Poi segnate cosa avete preso e quante porzioni.
         </p>
       )}
 
@@ -385,6 +405,7 @@ export function MenuPosto({ posto, onAggiornato, onApriFoto }: Props) {
 
       {menu.voci.length > 0 && (
         <>
+          {!modifica && !presi.length && <p class="aiuto">Tocca un piatto per ogni porzione ordinata.</p>}
           <div class="menu-strumenti">
             {!modifica && (
               <button class="filtro" aria-pressed={soloPresi} onClick={() => setSoloPresi(!soloPresi)}>
@@ -422,21 +443,7 @@ export function MenuPosto({ posto, onAggiornato, onApriFoto }: Props) {
                       </button>
                     </li>
                   ) : (
-                    <li key={v.id}>
-                      <label class="voce-menu" data-preso={v.preso}>
-                        <input type="checkbox" checked={v.preso} onChange={() => spunta(v.id)} />
-                        <span class="spunta" aria-hidden="true">
-                          <svg viewBox="0 0 24 24" width="16" height="16">
-                            <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-                          </svg>
-                        </span>
-                        <span class="voce-menu-testo">
-                          <span class="voce-menu-nome">{v.nome || "Voce senza nome"}</span>
-                          {v.descrizione && <span class="voce-menu-descrizione">{v.descrizione}</span>}
-                        </span>
-                        {v.prezzo && <span class="prezzo">{mostraPrezzo(v.prezzo)}</span>}
-                      </label>
-                    </li>
+                    <VoceOrdinabile key={v.id} voce={v} onCambia={(n) => imposta(v.id, n)} />
                   ),
                 )}
               </ul>
@@ -447,7 +454,7 @@ export function MenuPosto({ posto, onAggiornato, onApriFoto }: Props) {
               <Icona nome="piu" dim={18} /> Aggiungi una voce
             </button>
           )}
-          {soloPresi && !modifica && !presi.length && <p class="aiuto">Non avete ancora spuntato niente.</p>}
+          {soloPresi && !modifica && !presi.length && <p class="aiuto">Non avete ancora segnato niente.</p>}
         </>
       )}
 
@@ -463,5 +470,40 @@ export function MenuPosto({ posto, onAggiornato, onApriFoto }: Props) {
         </a>
       )}
     </section>
+  );
+}
+
+/** Una voce del menu: ogni tocco aggiunge una porzione, "−" ne toglie una. */
+function VoceOrdinabile({ voce: v, onCambia }: { voce: VoceMenu; onCambia: (n: number) => void }) {
+  const n = porzioni(v);
+  const nome = v.nome || "Voce senza nome";
+  return (
+    <li class="voce-menu" data-preso={n > 0}>
+      <button
+        class="voce-tocco"
+        onClick={() => onCambia(n + 1)}
+        aria-label={n ? `${nome}: ${n} ${n === 1 ? "porzione" : "porzioni"}. Tocca per aggiungerne una` : `${nome}: tocca per segnarlo come ordinato`}
+      >
+        <span class="spunta" aria-hidden="true">
+          {n === 1 ? (
+            <svg viewBox="0 0 24 24" width="16" height="16">
+              <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          ) : n > 1 ? (
+            n
+          ) : null}
+        </span>
+        <span class="voce-menu-testo">
+          <span class="voce-menu-nome">{nome}</span>
+          {v.descrizione && <span class="voce-menu-descrizione">{v.descrizione}</span>}
+        </span>
+        {v.prezzo && <span class="prezzo">{mostraPrezzo(v.prezzo)}</span>}
+      </button>
+      {n > 0 && (
+        <button class="meno" onClick={() => onCambia(n - 1)} aria-label={`Togli una porzione di ${nome}`}>
+          −
+        </button>
+      )}
+    </li>
   );
 }

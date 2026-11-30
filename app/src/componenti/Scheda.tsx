@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { aggiornaPosto, aggiungiFoto, eliminaFoto, eliminaPosto, leggiPosto } from "../archivio";
+import { aggiornaPosto, aggiungiFoto, eliminaFoto, eliminaPosto, leggiPosto, segnaVisitato } from "../archivio";
 import { preparaFoto } from "../foto";
-import { formattaData } from "../formato";
+import { formattaData, oggi } from "../formato";
 import { CATEGORIE, type Categoria, type Posto } from "../tipi";
 import { Icona } from "./Icona";
 import { Carosello, Visore } from "./Carosello";
 import { MenuPosto } from "./MenuPosto";
+import { TestoAutosalvato } from "./TestoAutosalvato";
 
 interface Props {
   id: string;
@@ -15,25 +16,26 @@ interface Props {
   onCambiato: () => void;
 }
 
-const ATTESA_SALVATAGGIO = 600;
+/** "Dove l'avete visto": un link si apre, un testo resta testo. */
+const eLink = (s: string) => /^(https?:\/\/|www\.)\S+$/i.test(s.trim());
+const dominio = (s: string) => {
+  try {
+    return new URL(/^https?:/i.test(s) ? s : `https://${s}`).hostname.replace(/^www\./, "");
+  } catch {
+    return s;
+  }
+};
 
 export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
   const [posto, setPosto] = useState<Posto>();
-  const [commento, setCommento] = useState("");
-  const [statoCommento, setStatoCommento] = useState<"" | "modificato" | "salvato">("");
   const [caricoFoto, setCaricoFoto] = useState<string>();
+  /** Appena passato da "da provare" a "ci siamo stati". */
+  const [nuovo, setNuovo] = useState(false);
   /** Foto aperte a schermo intero: quelle del posto o quelle del menu. */
   const [aperta, setAperta] = useState<{ ids: string[]; indice: number }>();
   const inputFoto = useRef<HTMLInputElement>(null);
-  const timer = useRef<number>();
-  /** Testo scritto ma non ancora salvato. */
-  const inSospeso = useRef<string | null>(null);
-
   useEffect(() => {
-    leggiPosto(id).then((p) => {
-      setPosto(p);
-      setCommento(p?.commento ?? "");
-    });
+    void leggiPosto(id).then(setPosto);
   }, [id]);
 
   const aggiorna = async (m: Partial<Posto>) => {
@@ -42,30 +44,6 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
     onCambiato();
     return p;
   };
-
-  const salvaCommento = async (testo: string) => {
-    window.clearTimeout(timer.current);
-    inSospeso.current = null;
-    await aggiorna({ commento: testo });
-    setStatoCommento("salvato");
-  };
-
-  const scriviCommento = (testo: string) => {
-    setCommento(testo);
-    setStatoCommento("modificato");
-    inSospeso.current = testo;
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => void salvaCommento(testo), ATTESA_SALVATAGGIO);
-  };
-
-  // Se si esce mentre si scrive (anche col tasto indietro del telefono), il commento non va perso.
-  useEffect(
-    () => () => {
-      window.clearTimeout(timer.current);
-      if (inSospeso.current !== null) void aggiornaPosto(id, { commento: inSospeso.current }).then(onCambiato);
-    },
-    [id],
-  );
 
   const caricaFoto = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -111,13 +89,18 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
 
   if (!posto) return <div class="pagina scheda" />;
 
-  const indietro = async () => {
-    if (statoCommento === "modificato") await salvaCommento(commento);
-    onIndietro();
+  const indietro = onIndietro;
+  const desiderato = posto.stato === "desiderato";
+
+  const ciSiamoStati = async () => {
+    setPosto(await segnaVisitato(id, oggi()));
+    onCambiato();
+    setNuovo(true);
+    window.scrollTo(0, 0);
   };
 
   const elimina = async () => {
-    if (!window.confirm(`Eliminare “${posto.nome}” e le sue foto?`)) return;
+    if (!window.confirm(desiderato ? `Togliere “${posto.nome}” dai posti da provare?` : `Eliminare “${posto.nome}” e le sue foto?`)) return;
     await eliminaPosto(id);
     onCambiato();
     onIndietro();
@@ -132,8 +115,15 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
         </button>
       </header>
 
-      {avviso && <p class="avviso-scheda">{avviso}</p>}
+      {nuovo ? (
+        <p class="avviso-scheda">Ora è tra i posti dove siete stati: aggiungete foto, menu e com'è andata.</p>
+      ) : (
+        avviso && <p class="avviso-scheda">{avviso}</p>
+      )}
 
+      {desiderato && <p class="da-provare-etichetta">Da provare</p>}
+
+      {!desiderato && (
       <section class="galleria" aria-label="Foto">
         {posto.foto.length ? (
           <Carosello ids={posto.foto} etichetta="Foto del posto" onApri={(i) => setAperta({ ids: posto.foto, indice: i })} />
@@ -160,6 +150,7 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
         />
         {caricoFoto && <p class="aiuto">{caricoFoto}</p>}
       </section>
+      )}
 
       <section class="intestazione">
         <label class="linguetta-scelta" data-cat={posto.categoria}>
@@ -203,6 +194,42 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
         </div>
       </section>
 
+      {desiderato ? (
+        <>
+      <TestoAutosalvato
+        postoId={id}
+        campo="nota"
+        iniziale={posto.nota ?? ""}
+        etichetta="Perché ci volete andare"
+        placeholder="Il piatto da provare, chi ve l'ha consigliato, quando andarci."
+        righe={4}
+        onSalvato={(p) => {
+          setPosto(p);
+          onCambiato();
+        }}
+      />
+
+      <section class="fonte">
+        <label for="campo-fonte" class="etichetta">
+          Dove l'avete visto
+        </label>
+        <input
+          id="campo-fonte"
+          value={posto.fonte ?? ""}
+          placeholder="Link del post o dell'articolo, oppure “consigliato da…”"
+          onChange={(e) => aggiorna({ fonte: e.currentTarget.value.trim() || undefined })}
+        />
+        {posto.fonte && eLink(posto.fonte) && <Fonte valore={posto.fonte} />}
+      </section>
+
+      <button class="primario ci-siamo-stati" onClick={ciSiamoStati}>
+        <Icona nome="qui" /> Ci siamo stati
+      </button>
+      <p class="aiuto centrato">Passa tra i posti dove siete stati, con la data di oggi: lì aggiungete foto, menu e voto.</p>
+
+        </>
+      ) : (
+        <>
       <section class="dettagli">
         <div class="riga-dettaglio">
           <span class="etichetta" id="et-voto">
@@ -245,23 +272,28 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
         />
       )}
 
-      <section class="commento">
-        <div class="commento-testa">
-          <label for="commento">Com'è andata</label>
-          <span class="stato-salvataggio" aria-live="polite">
-            {statoCommento === "salvato" ? "Salvato" : ""}
-          </span>
+      {posto.nota && (
+        <div class="nota-origine">
+          <p class="etichetta">Lo volevate provare perché</p>
+          <p>{posto.nota}</p>
+          {posto.fonte && <Fonte valore={posto.fonte} />}
         </div>
-        <textarea
-          id="commento"
-          class="cartoncino"
-          rows={6}
-          value={commento}
-          placeholder="Cosa avete preso, con chi eravate, cosa rifareste. Il tavolo da chiedere."
-          onInput={(e) => scriviCommento(e.currentTarget.value)}
-          onBlur={() => statoCommento === "modificato" && void salvaCommento(commento)}
-        />
-      </section>
+      )}
+
+      <TestoAutosalvato
+        postoId={id}
+        campo="commento"
+        iniziale={posto.commento}
+        etichetta="Com'è andata"
+        placeholder="Cosa avete preso, con chi eravate, cosa rifareste. Il tavolo da chiedere."
+        onSalvato={(p) => {
+          setPosto(p);
+          onCambiato();
+        }}
+      />
+
+        </>
+      )}
 
       <button class="elimina" onClick={elimina}>
         <Icona nome="cestino" dim={18} /> Elimina dal cassetto
@@ -284,5 +316,15 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
         />
       )}
     </div>
+  );
+}
+
+function Fonte({ valore }: { valore: string }) {
+  return eLink(valore) ? (
+    <a class="fonte-link" href={/^https?:/i.test(valore) ? valore : `https://${valore}`} target="_blank" rel="noopener noreferrer">
+      <Icona nome="esterno" dim={16} /> Visto su {dominio(valore)}
+    </a>
+  ) : (
+    <p class="aiuto">{valore}</p>
   );
 }

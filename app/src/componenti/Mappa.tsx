@@ -31,7 +31,7 @@ export function Mappa({ posti, qui, onApri }: { posti: Posto[]; qui?: Punto; onA
     for (const p of posti) {
       if (p.lat === undefined || p.lng === undefined) continue;
       punti.push([p.lat, p.lng]);
-      const icona = L.divIcon({ className: "pin", html: `<span data-cat="${p.categoria}"></span>`, iconSize: [22, 22], iconAnchor: [11, 11] });
+      const icona = L.divIcon({ className: "pin", html: `<span data-cat="${p.categoria}"${p.stato === "desiderato" ? " data-desiderato" : ""}></span>`, iconSize: [22, 22], iconAnchor: [11, 11] });
       L.marker([p.lat, p.lng], { icon: icona, title: p.nome, keyboard: true })
         .on("click", () => onApri(p.id))
         .bindTooltip(p.nome, { direction: "top", offset: [0, -10] })

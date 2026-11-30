@@ -5,7 +5,9 @@ import { Elenco } from "./componenti/Elenco";
 import { Scheda } from "./componenti/Scheda";
 import type { Posto } from "./tipi";
 
-type Vista = { tipo: "elenco" } | { tipo: "aggiungi"; modo: Modo } | { tipo: "scheda"; id: string; avviso?: string };
+export type Sezione = "vissuti" | "desideri";
+
+type Vista = { tipo: "elenco" } | { tipo: "aggiungi"; modo: Modo; desiderato: boolean } | { tipo: "scheda"; id: string; avviso?: string };
 
 /**
  * Navigazione sulla history del browser: il tasto indietro di Android
@@ -14,6 +16,16 @@ type Vista = { tipo: "elenco" } | { tipo: "aggiungi"; modo: Modo } | { tipo: "sc
 export function App() {
   const [vista, setVista] = useState<Vista>({ tipo: "elenco" });
   const [posti, setPosti] = useState<Posto[]>([]);
+  // La sezione dell'elenco resta quella scelta anche dopo aver aperto una scheda.
+  const [sezione, setSezione] = useState<Sezione>(() => (sessionStorage.getItem("sezione") as Sezione | null) ?? "vissuti");
+  const cambiaSezione = (s: Sezione) => {
+    setSezione(s);
+    try {
+      sessionStorage.setItem("sezione", s);
+    } catch {
+      /* niente memoria di sessione: pazienza */
+    }
+  };
 
   const ricarica = useCallback(() => void elencaPosti().then(setPosti), []);
 
@@ -38,12 +50,14 @@ export function App() {
     return (
       <Aggiungi
         modo={vista.modo}
-        onCambiaModo={(modo) => vai({ tipo: "aggiungi", modo }, true)}
+        desiderato={vista.desiderato}
+        onCambiaModo={(modo) => vai({ tipo: "aggiungi", modo, desiderato: vista.desiderato }, true)}
         onIndietro={indietro}
-        onScelto={(p, esistente) => {
+        onScelto={(p, avviso) => {
           ricarica();
+          cambiaSezione(p.stato === "desiderato" ? "desideri" : "vissuti");
           // La scheda prende il posto di "Aggiungi": indietro riporta all'elenco.
-          vai({ tipo: "scheda", id: p.id, avviso: esistente ? "Era già nel cassetto." : undefined }, true);
+          vai({ tipo: "scheda", id: p.id, avviso }, true);
         }}
       />
     );
@@ -54,9 +68,11 @@ export function App() {
   return (
     <Elenco
       posti={posti}
+      sezione={sezione}
+      onSezione={cambiaSezione}
       onApri={(id) => vai({ tipo: "scheda", id })}
-      onSonoQui={() => vai({ tipo: "aggiungi", modo: "qui" })}
-      onAggiungi={() => vai({ tipo: "aggiungi", modo: "nome" })}
+      onSonoQui={() => vai({ tipo: "aggiungi", modo: "qui", desiderato: sezione === "desideri" })}
+      onAggiungi={() => vai({ tipo: "aggiungi", modo: "nome", desiderato: sezione === "desideri" })}
     />
   );
 }

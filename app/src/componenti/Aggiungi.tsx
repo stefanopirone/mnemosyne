@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, eLinkBreve, inDemo, modo as modoRicerca, primoLink, sembraLink } from "../api";
-import { creaPosto, trovaPerPlaceId } from "../archivio";
+import { creaPosto, segnaVisitato, trovaPerPlaceId } from "../archivio";
 import { oggi } from "../formato";
 import { formattaDistanza, posizione, raggioPer, type Posizione } from "../geo";
 import type { Candidato, Posto } from "../tipi";
@@ -19,10 +19,12 @@ function dominio(link: string): string {
 
 interface Props {
   modo: Modo;
+  /** true = si aggiunge tra i posti da provare. */
+  desiderato: boolean;
   onCambiaModo: (m: Modo) => void;
   onIndietro: () => void;
-  /** Posto creato (o già presente nel cassetto): si apre la sua scheda. */
-  onScelto: (posto: Posto, esistente: boolean) => void;
+  /** Posto creato o già presente: si apre la sua scheda, con un eventuale avviso. */
+  onScelto: (posto: Posto, avviso?: string) => void;
 }
 
 type Stato =
@@ -31,7 +33,7 @@ type Stato =
   | { fase: "risultati"; candidati: Candidato[]; suggerimento?: string }
   | { fase: "errore"; messaggio: string };
 
-export function Aggiungi({ modo, onCambiaModo, onIndietro, onScelto }: Props) {
+export function Aggiungi({ modo, desiderato, onCambiaModo, onIndietro, onScelto }: Props) {
   const [stato, setStato] = useState<Stato>({ fase: "attesa" });
   const [qui, setQui] = useState<Posizione>();
   const [testo, setTesto] = useState("");
@@ -81,7 +83,9 @@ export function Aggiungi({ modo, onCambiaModo, onIndietro, onScelto }: Props) {
           candidati: [],
           suggerimento: eLinkBreve(link)
             ? "Nei link brevi di Maps il nome del posto non c'è. Scrivi il nome qui sopra: il link resta salvato nella scheda."
-            : "Da questo link non ricavo il posto. Scrivi il nome qui sopra: il link resta salvato nella scheda.",
+            : desiderato
+              ? "Da questo link non ricavo il posto. Scrivi il nome qui sopra: il link resta salvato come fonte."
+              : "Da questo link non ricavo il posto. Scrivi il nome qui sopra: il link resta salvato nella scheda.",
         });
         campo.current?.focus();
         return;
@@ -95,7 +99,11 @@ export function Aggiungi({ modo, onCambiaModo, onIndietro, onScelto }: Props) {
   const scegli = async (c: Candidato) => {
     if (c.fonte === "google") {
       const gia = await trovaPerPlaceId(c.id);
-      if (gia) return onScelto(gia, true);
+      if (gia?.stato === "desiderato" && !desiderato) {
+        // Era tra i posti da provare e ora ci siete: diventa un posto vissuto, con la data di oggi.
+        return onScelto(await segnaVisitato(gia.id, oggi()), "Era tra i posti da provare: ora è tra quelli dove siete stati.");
+      }
+      if (gia) return onScelto(gia, gia.stato === "desiderato" ? "È già tra i posti da provare." : desiderato ? "Ci siete già stati: è nel cassetto." : "Era già nel cassetto.");
     }
     const posto = await creaPosto({
       nome: c.nome,
@@ -106,11 +114,14 @@ export function Aggiungi({ modo, onCambiaModo, onIndietro, onScelto }: Props) {
       tipo: c.tipo,
       placeId: c.fonte === "google" ? c.id : undefined,
       mapsUrl: c.mapsUrl,
-      link: linkUsato.current,
+      // Un link da cui non si ricava il posto (un post, un articolo) per i posti da provare è la fonte.
+      link: desiderato && linkInSospeso ? undefined : linkUsato.current,
+      fonte: desiderato ? linkInSospeso : undefined,
+      stato: desiderato ? "desiderato" : undefined,
       // "Sono qui" vuol dire oggi; un posto aggiunto dopo ha la data da scegliere.
-      visitatoIl: modo === "qui" ? oggi() : undefined,
+      visitatoIl: modo === "qui" && !desiderato ? oggi() : undefined,
     });
-    onScelto(posto, false);
+    onScelto(posto);
   };
 
   const aMano = async () => {
@@ -119,12 +130,14 @@ export function Aggiungi({ modo, onCambiaModo, onIndietro, onScelto }: Props) {
     const posto = await creaPosto({
       nome: !t || sembraLink(t) ? "Posto senza nome" : t,
       categoria: "altro",
-      link,
+      link: desiderato ? undefined : link,
+      fonte: desiderato ? link : undefined,
+      stato: desiderato ? "desiderato" : undefined,
       lat: modo === "qui" ? qui?.lat : undefined,
       lng: modo === "qui" ? qui?.lng : undefined,
-      visitatoIl: modo === "qui" ? oggi() : undefined,
+      visitatoIl: modo === "qui" && !desiderato ? oggi() : undefined,
     });
-    onScelto(posto, false);
+    onScelto(posto);
   };
 
   return (
@@ -134,6 +147,8 @@ export function Aggiungi({ modo, onCambiaModo, onIndietro, onScelto }: Props) {
           <Icona nome="indietro" /> Cassetto
         </button>
       </header>
+
+      {desiderato && <h1 class="titolo-aggiungi">Da provare</h1>}
 
       <div class="schede-modo" role="tablist">
         <button role="tab" aria-selected={modo === "qui"} onClick={() => onCambiaModo("qui")}>
@@ -173,6 +188,10 @@ export function Aggiungi({ modo, onCambiaModo, onIndietro, onScelto }: Props) {
           ) : linkInSospeso ? (
             <p id="aiuto-campo" class="aiuto">
               Link da salvare: {dominio(linkInSospeso)}
+            </p>
+          ) : desiderato ? (
+            <p id="aiuto-campo" class="aiuto">
+              Hai visto il posto in un post o in un articolo? Incolla il link: lo salvo come fonte e ti chiedo il nome.
             </p>
           ) : (
             <p id="aiuto-campo" class="aiuto">
