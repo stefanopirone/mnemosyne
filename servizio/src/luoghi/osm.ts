@@ -1,5 +1,6 @@
 import { chiama, jsonSicuro } from "../http.js";
 import type { Candidato, Dipendenze, Punto } from "../tipi.js";
+import { formattaIndirizzo } from "../indirizzo.js";
 import { categoriaDaTagOsm, distanzaM, etichettaOsm } from "./categorie.js";
 
 /**
@@ -20,10 +21,26 @@ interface RisultatoNominatim {
   type?: string;
   osm_type?: string;
   osm_id?: number;
+  address?: Record<string, string | undefined>;
+}
+
+/** Indirizzo nella forma "Via Irnerio 39a, 40126 Bologna" dai dettagli di Nominatim. */
+function indirizzoNominatim(x: RisultatoNominatim): string | undefined {
+  const a = x.address;
+  if (!a) return x.display_name;
+  return (
+    formattaIndirizzo({
+      via: a.road ?? a.pedestrian ?? a.square ?? a.footway,
+      civico: a.house_number,
+      cap: a.postcode,
+      citta: a.city ?? a.town ?? a.village ?? a.municipality ?? a.hamlet,
+      paese: a.country_code && a.country_code !== "it" ? a.country : undefined,
+    }) ?? x.display_name
+  );
 }
 
 export async function cercaOsm(testo: string, deps: Dipendenze, vicinoA?: Punto): Promise<Candidato[]> {
-  const q = new URLSearchParams({ q: testo, format: "jsonv2", limit: "5", "accept-language": "it" });
+  const q = new URLSearchParams({ q: testo, format: "jsonv2", limit: "5", addressdetails: "1", "accept-language": "it" });
   if (vicinoA) {
     const d = 0.2;
     q.set("viewbox", `${vicinoA.lng - d},${vicinoA.lat + d},${vicinoA.lng + d},${vicinoA.lat - d}`);
@@ -39,7 +56,7 @@ export async function cercaOsm(testo: string, deps: Dipendenze, vicinoA?: Punto)
     return [{
       id: `osm:${x.osm_type ?? "x"}/${x.osm_id ?? `${lat},${lng}`}`,
       nome: x.name || x.display_name?.split(",")[0] || testo,
-      indirizzo: x.display_name,
+      indirizzo: indirizzoNominatim(x),
       lat,
       lng,
       categoria: categoriaDaTagOsm(tag),
@@ -70,9 +87,7 @@ nwr${intorno}["tourism"~"^(hotel|guest_house|hostel|motel|apartment|chalet|camp_
 }
 
 function indirizzoOsm(t: Record<string, string>): string | undefined {
-  const via = [t["addr:street"], t["addr:housenumber"]].filter(Boolean).join(" ");
-  const parti = [via, t["addr:city"]].filter(Boolean);
-  return parti.length ? parti.join(", ") : undefined;
+  return formattaIndirizzo({ via: t["addr:street"], civico: t["addr:housenumber"], cap: t["addr:postcode"], citta: t["addr:city"] });
 }
 
 export async function vicinoOsm(p: Punto, raggioM: number, deps: Dipendenze): Promise<Candidato[]> {

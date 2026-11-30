@@ -20,7 +20,9 @@ servizio/   logica per trovare i posti. Gira dentro l'app (OpenStreetMap) o come
 - **La scheda**: foto a carosello (anche HEIC, ridotte a ~300 KB l'una), voto, data, il commento su un cartoncino a righe che si salva da solo mentre scrivi.
 - **Il menu** (per i posti dove si mangia): una foto, un PDF o un link (anche a un PDF, come quelli dei menu con QR code). Le voci vengono lette e salvate nella scheda, quindi restano anche se il menu online cambia. Ogni tocco su un piatto aggiunge una porzione ("−" ne toglie una); in cima compare la "comanda" con le porzioni e la somma dei prezzi, e nell'elenco "Avete preso … ×3". Le voci si correggono a mano.
 - **Da provare**: i posti dove volete andare (visti in un post, letti in un articolo, consigliati). Si aggiungono con nome o link; un link che non si legge (un post) resta come fonte. Scheda ridotta: perché ci volete andare, dove l'avete visto, "Ci siamo stati". Toccando "Sono qui" in un posto che era da provare, passa da solo tra quelli vissuti con la data di oggi. Sulla mappa hanno il segnaposto vuoto.
-- Lista con ricerca libera ("tortellini" trova anche nei commenti), filtri per categoria, "Più vicini", mappa.
+- **Voto** con l'icona del posto: posate dove si mangia, letto dove si dorme, stella per le cose da fare, cuore per il resto.
+- **Dove sta**: in lista città in evidenza e via accanto; anche gli indirizzi salvati in precedenza da OpenStreetMap vengono ripuliti.
+- **Ricerca** in tutto il cassetto, vissuti e da provare insieme, divisi in due gruppi: senza badare ad accenti e maiuscole, tutte le parole devono esserci ("tortellini bologna"), trova nomi, città, commenti, note e piatti del menu. Filtri per categoria e città, ordine per recenti, più vicini o voto; anche sulla mappa.
 
 Tutto è salvato **sul telefono** (IndexedDB): l'app si apre e funziona anche senza campo; servono rete solo "Sono qui", la ricerca e la mappa. Ogni posto ha un id e una data di modifica, quindi è già pronto per sincronizzare i due telefoni in un secondo momento.
 

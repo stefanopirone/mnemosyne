@@ -95,6 +95,18 @@ describe("Per nome (/cerca)", () => {
     expect(header(f.chiamate[0]!, "user-agent")).toBe("Cassetto/test");
   });
 
+  it("Nominatim con i dettagli: indirizzo corto con via, CAP e città", async () => {
+    const f = fintoFetch([{
+      quando: inizia("https://nominatim.openstreetmap.org/search"),
+      risposta: () => json([{ lat: "44.4985", lon: "11.3466", name: "Baracca e Burattini", category: "amenity", type: "restaurant", osm_type: "node", osm_id: 1,
+        display_name: "Baracca e Burattini, 39a, Via Irnerio, Ghetto ebraico, Irnerio, Santo Stefano, Bologna, Emilia-Romagna, 40126, Italia",
+        address: { amenity: "Baracca e Burattini", house_number: "39a", road: "Via Irnerio", suburb: "Santo Stefano", city: "Bologna", state: "Emilia-Romagna", postcode: "40126", country: "Italia", country_code: "it" } }]),
+    }]);
+    const r = await cerca("Baracca e Burattini Bologna", undefined, undefined, dipendenze(f.fn, { browser: true }));
+    expect(r.candidati[0]!.indirizzo).toBe("Via Irnerio 39a, 40126 Bologna");
+    expect(new URL(f.chiamate[0]!.url).searchParams.get("addressdetails")).toBe("1");
+  });
+
   it("Google in errore → ripiego su OpenStreetMap", async () => {
     const f = fintoFetch([
       { quando: inizia("https://places.googleapis.com/"), risposta: () => json({ error: { message: "API key not valid" } }, 403) },

@@ -7,6 +7,8 @@ import { Icona } from "./Icona";
 import { Carosello, Visore } from "./Carosello";
 import { MenuPosto } from "./MenuPosto";
 import { TestoAutosalvato } from "./TestoAutosalvato";
+import { VotoScelta } from "./Linguetta";
+import { scomponiIndirizzo } from "../../../servizio/src/indirizzo";
 
 interface Props {
   id: string;
@@ -173,7 +175,7 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
             if (v) void aggiorna({ nome: v });
           }}
         />
-        {posto.indirizzo && <p class="indirizzo">{posto.indirizzo}</p>}
+        {posto.indirizzo && <Indirizzo testo={posto.indirizzo} />}
         {posto.lat === undefined && <p class="aiuto">Senza posizione: non compare sulla mappa.</p>}
         <div class="azioni">
           {(posto.mapsUrl || posto.lat !== undefined) && (
@@ -232,23 +234,8 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
         <>
       <section class="dettagli">
         <div class="riga-dettaglio">
-          <span class="etichetta" id="et-voto">
-            Voto
-          </span>
-          <div class="stelle" role="radiogroup" aria-labelledby="et-voto">
-            {[1, 2, 3, 4, 5].map((n) => (
-              <button
-                key={n}
-                role="radio"
-                aria-checked={posto.voto === n}
-                aria-label={`${n} su 5`}
-                class={posto.voto !== undefined && n <= posto.voto ? "accesa" : ""}
-                onClick={() => aggiorna({ voto: posto.voto === n ? undefined : n })}
-              >
-                <Icona nome="stella" piena={posto.voto !== undefined && n <= posto.voto} dim={26} />
-              </button>
-            ))}
-          </div>
+          <span class="etichetta">Voto</span>
+          <VotoScelta categoria={posto.categoria} voto={posto.voto} onCambia={(voto) => aggiorna({ voto })} />
         </div>
         <label class="riga-dettaglio">
           <span class="etichetta">Ci siete stati</span>
@@ -326,5 +313,21 @@ function Fonte({ valore }: { valore: string }) {
     </a>
   ) : (
     <p class="aiuto">{valore}</p>
+  );
+}
+
+/** Città in evidenza, via sotto; se l'indirizzo non si lascia scomporre resta com'è. */
+function Indirizzo({ testo }: { testo: string }) {
+  const i = scomponiIndirizzo(testo);
+  if (!i.citta && !i.via) return <p class="indirizzo">{testo}</p>;
+  return (
+    <p class="indirizzo" title={testo}>
+      {i.citta && <strong class="citta">{i.citta}</strong>}
+      {(i.via || i.cap) && (
+        <span class="via">
+          {[[i.via, i.civico].filter(Boolean).join(" "), i.cap].filter(Boolean).join(", ")}
+        </span>
+      )}
+    </p>
   );
 }

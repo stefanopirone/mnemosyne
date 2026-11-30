@@ -12,18 +12,21 @@ const PERCORSI = {
   avanti: "M9 5l7 7-7 7",
   stella: "M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8L12 3.5Z",
   link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+  posate: "M5.5 2v6.5a2.5 2.5 0 0 0 2 2.45V22h2V10.95a2.5 2.5 0 0 0 2-2.45V2H10v6H9V2H8v6H7V2z M18.5 2c-2.5 1-4 4-4 8v3.5H17V22h1.5z",
+  letto: "M2 19V6h2v8h7V9h7.5a3.5 3.5 0 0 1 3.5 3.5V19h-2v-2.5H4V19z M7.5 13a2.25 2.25 0 1 0 0-4.5 2.25 2.25 0 0 0 0 4.5z",
+  cuore: "M12 21s-6.9-4.3-9.2-8.6C1.2 9.4 2.9 5 6.8 5c2.2 0 3.6 1.2 4.4 2.5.2.3.4.3.6 0C12.6 6.2 14 5 16.2 5c3.9 0 5.6 4.4 4 7.4C18.9 16.7 12 21 12 21z",
 } as const;
 
 export type NomeIcona = keyof typeof PERCORSI;
 
-export function Icona({ nome, piena = false, dim = 20 }: { nome: NomeIcona; piena?: boolean; dim?: number }) {
+export function Icona({ nome, piena = false, soloPieno = false, dim = 20 }: { nome: NomeIcona; piena?: boolean; soloPieno?: boolean; dim?: number }) {
   return (
     <svg
       width={dim}
       height={dim}
       viewBox="0 0 24 24"
-      fill={piena ? "currentColor" : "none"}
-      stroke="currentColor"
+      fill={piena || soloPieno ? "currentColor" : "none"}
+      stroke={soloPieno ? "none" : "currentColor"}
       stroke-width="1.8"
       stroke-linecap="round"
       stroke-linejoin="round"

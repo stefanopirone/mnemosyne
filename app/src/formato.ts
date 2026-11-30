@@ -1,3 +1,5 @@
+import { scomponiIndirizzo } from "../../servizio/src/indirizzo";
+
 const DATA = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "long", year: "numeric" });
 
 /** "2026-11-28" → "28 novembre 2026" */
@@ -13,15 +15,13 @@ export function oggi(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/**
- * Dall'indirizzo completo tiene la località.
- * "Via dell'Esempio, 12, 40124 Bologna BO, Italia" → "Bologna"
- */
+/** Città dell'indirizzo, qualunque sia la fonte (Google, OpenStreetMap, indirizzi già salvati). */
 export function localita(indirizzo: string | undefined): string | undefined {
-  if (!indirizzo) return undefined;
-  const cap = indirizzo.match(/\b\d{5}\s+([^,\d]+?)(?:\s+[A-Z]{2})?\s*(?:,|$)/);
-  if (cap?.[1]) return cap[1].trim();
-  const parti = indirizzo.split(",").map((s) => s.trim()).filter(Boolean);
-  if (parti.length >= 3) return parti[parti.length - 2];
-  return parti[parti.length - 1];
+  return scomponiIndirizzo(indirizzo).citta;
+}
+
+/** Via e civico, senza CAP e città. */
+export function via(indirizzo: string | undefined): string | undefined {
+  const i = scomponiIndirizzo(indirizzo);
+  return [i.via, i.civico].filter(Boolean).join(" ") || undefined;
 }

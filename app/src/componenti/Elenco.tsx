@@ -1,11 +1,12 @@
 import { useMemo, useState } from "preact/hooks";
-import { formattaData, localita } from "../formato";
+import { formattaData, localita, via } from "../formato";
 import { porzioni } from "../menu";
 import { distanzaM, formattaDistanza, posizione, type Posizione } from "../geo";
+import { corrisponde, elencoCitta, ordina, paroleRicerca, stessaCitta, vociTrovate, type Ordine } from "../ricerca";
 import type { Sezione } from "../app";
 import { CATEGORIE, type Categoria, type Posto } from "../tipi";
 import { Icona } from "./Icona";
-import { Linguetta, Stelle } from "./Linguetta";
+import { Linguetta, VotoIcone } from "./Linguetta";
 import { Mappa } from "./Mappa";
 import { Miniatura } from "./Miniatura";
 
@@ -26,38 +27,46 @@ const dominio = (s: string) => {
   }
 };
 const eLink = (s: string) => /^(https?:\/\/|www\.)\S+$/i.test(s.trim());
+const desiderato = (p: Posto) => p.stato === "desiderato";
 
 export function Elenco({ posti: tutti, sezione, onSezione, onApri, onSonoQui, onAggiungi }: Props) {
-  const vissuti = tutti.filter((p) => p.stato !== "desiderato");
-  const desideri = tutti.filter((p) => p.stato === "desiderato");
+  const vissuti = tutti.filter((p) => !desiderato(p));
+  const desideri = tutti.filter(desiderato);
   const posti = sezione === "desideri" ? desideri : vissuti;
   const daProvare = sezione === "desideri";
   const [filtro, setFiltro] = useState<Categoria | "tutti">("tutti");
   const [testo, setTesto] = useState("");
+  const [citta, setCitta] = useState("");
   const [vista, setVista] = useState<"lista" | "mappa">("lista");
   const [qui, setQui] = useState<Posizione>();
-  const [ordine, setOrdine] = useState<"recenti" | "vicini">("recenti");
+  const [ordine, setOrdine] = useState<Ordine>("recenti");
   const [avviso, setAvviso] = useState<string>();
 
-  const visibili = useMemo(() => {
-    const t = testo.trim().toLowerCase();
-    let lista = posti.filter(
-      (p) =>
-        (filtro === "tutti" || p.categoria === filtro) &&
-        (!t ||
-          `${p.nome} ${p.indirizzo ?? ""} ${p.commento} ${p.nota ?? ""} ${p.fonte ?? ""} ${p.tipo ?? ""} ${p.menu?.voci.map((v) => v.nome).join(" ") ?? ""}`
-            .toLowerCase()
-            .includes(t)),
-    );
-    if (ordine === "vicini" && qui) {
-      const d = (p: Posto) => (p.lat === undefined || p.lng === undefined ? Infinity : distanzaM(qui, { lat: p.lat, lng: p.lng }));
-      lista = [...lista].sort((a, b) => d(a) - d(b));
-    }
-    return lista;
-  }, [posti, filtro, testo, ordine, qui]);
+  const cercate = useMemo(() => paroleRicerca(testo), [testo]);
+  const cercando = cercate.length > 0;
+  const citta_ = useMemo(() => elencoCitta(tutti), [tutti]);
 
-  const piuVicini = async () => {
-    if (ordine === "vicini") return setOrdine("recenti");
+  // Quando si scrive qualcosa la ricerca guarda in tutto il cassetto, non solo nella sezione aperta.
+  const visibili = useMemo(() => {
+    const base = cercando ? tutti : posti;
+    const lista = base.filter(
+      (p) => (filtro === "tutti" || p.categoria === filtro) && (!citta || stessaCitta(p, citta)) && corrisponde(p, cercate),
+    );
+    return ordina(lista, ordine, qui);
+  }, [tutti, posti, cercando, cercate, filtro, citta, ordine, qui]);
+
+  const gruppi = useMemo(() => {
+    if (!cercando) return [];
+    const stati = { titolo: "Ci siamo stati", posti: visibili.filter((p) => !desiderato(p)) };
+    const provare = { titolo: "Da provare", posti: visibili.filter(desiderato) };
+    return (daProvare ? [provare, stati] : [stati, provare]).filter((g) => g.posti.length > 0);
+  }, [cercando, visibili, daProvare]);
+
+  const cambiaOrdine = async (o: Ordine) => {
+    if (o !== "vicini") {
+      setOrdine(o);
+      return;
+    }
     setAvviso("Cerco dove sei…");
     try {
       setQui(await posizione());
@@ -67,6 +76,17 @@ export function Elenco({ posti: tutti, sezione, onSezione, onApri, onSonoQui, on
       setAvviso((e as Error).message);
     }
   };
+
+  const filtriAttivi = filtro !== "tutti" || citta !== "";
+  const azzera = () => {
+    setFiltro("tutti");
+    setCitta("");
+    setTesto("");
+  };
+
+  const scheda = (p: Posto) => (
+    <VoceElenco key={p.id} p={p} cercate={cercate} qui={ordine === "vicini" ? qui : undefined} onApri={onApri} />
+  );
 
   return (
     <div class="pagina elenco">
@@ -90,7 +110,7 @@ export function Elenco({ posti: tutti, sezione, onSezione, onApri, onSonoQui, on
             Da provare <span class="numero">{desideri.length}</span>
           </button>
         </div>
-        {posti.length > 0 && (
+        {tutti.length > 0 && (
           <>
             <label class="campo-cerca">
               <Icona nome="cerca" dim={18} />
@@ -99,7 +119,7 @@ export function Elenco({ posti: tutti, sezione, onSezione, onApri, onSonoQui, on
                 placeholder="Tortellini, Bologna, hotel…"
                 value={testo}
                 onInput={(e) => setTesto(e.currentTarget.value)}
-                aria-label="Cerca nel cassetto"
+                aria-label="Cerca in tutto il cassetto"
               />
             </label>
             <div class="filtri" role="group" aria-label="Categoria">
@@ -111,16 +131,51 @@ export function Elenco({ posti: tutti, sezione, onSezione, onApri, onSonoQui, on
                   {c.nome}
                 </button>
               ))}
-              <button class="filtro" aria-pressed={ordine === "vicini"} onClick={piuVicini}>
-                Più vicini
-              </button>
+            </div>
+            <div class="affina">
+              {citta_.length > 1 && (
+                <label class="scelta" data-attiva={citta !== ""}>
+                  <span>Città</span>
+                  <select value={citta} onChange={(e) => setCitta(e.currentTarget.value)}>
+                    <option value="">Tutte</option>
+                    {citta_.map((c) => (
+                      <option key={c.nome} value={c.nome}>
+                        {c.nome}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label class="scelta" data-attiva={ordine !== "recenti"}>
+                <span>Ordina</span>
+                <select value={ordine} onChange={(e) => cambiaOrdine(e.currentTarget.value as Ordine)}>
+                  <option value="recenti">Recenti</option>
+                  <option value="vicini">Più vicini</option>
+                  <option value="voto">Voto</option>
+                </select>
+              </label>
             </div>
             {avviso && <p class="avviso">{avviso}</p>}
           </>
         )}
       </header>
 
-      {posti.length === 0 ? (
+      {tutti.length > 0 && vista === "mappa" ? (
+        <Mappa posti={visibili} qui={qui} onApri={onApri} />
+      ) : cercando ? (
+        gruppi.length === 0 ? (
+          <Nessuno testo={`Niente per “${testo.trim()}”${filtriAttivi ? " con questi filtri" : ""}.`} onAzzera={azzera} />
+        ) : (
+          gruppi.map((g) => (
+            <section key={g.titolo} class="gruppo" aria-label={g.titolo}>
+              <h2>
+                {g.titolo} <span class="numero">{g.posti.length}</span>
+              </h2>
+              <ul class="schede">{g.posti.map(scheda)}</ul>
+            </section>
+          ))
+        )
+      ) : posti.length === 0 ? (
         daProvare ? (
           <section class="vuoto">
             <h2>I posti dove volete andare</h2>
@@ -135,45 +190,10 @@ export function Elenco({ posti: tutti, sezione, onSezione, onApri, onSonoQui, on
             <p>Quando siete in un locale che vi piace, tocca “Sono qui”. Per un posto già visitato, scrivi il nome o incolla il link.</p>
           </section>
         )
-      ) : vista === "mappa" ? (
-        <Mappa posti={visibili} qui={qui} onApri={onApri} />
       ) : visibili.length === 0 ? (
-        <p class="nessuno">Nessun posto con questi filtri.</p>
+        <Nessuno testo="Nessun posto con questi filtri." onAzzera={azzera} />
       ) : (
-        <ul class="schede">
-          {visibili.map((p) => (
-            <li key={p.id}>
-              <button class="voce" data-cat={p.categoria} data-desiderato={daProvare} onClick={() => onApri(p.id)}>
-                <Linguetta categoria={p.categoria} testo={p.tipo} />
-                <div class="voce-corpo">
-                  <div class="voce-testo">
-                    <h3>{p.nome}</h3>
-                    <p class="voce-dove">
-                      {[localita(p.indirizzo), formattaData(p.visitatoIl)].filter(Boolean).join(", ")}
-                      {ordine === "vicini" && qui && p.lat !== undefined && p.lng !== undefined && (
-                        <span class="distanza">{formattaDistanza(distanzaM(qui, { lat: p.lat, lng: p.lng }))}</span>
-                      )}
-                    </p>
-                    <Stelle voto={p.voto} />
-                    {daProvare && p.nota && <p class="voce-commento">{p.nota}</p>}
-                    {daProvare && p.fonte && <p class="voce-fonte">{eLink(p.fonte) ? `Visto su ${dominio(p.fonte)}` : p.fonte}</p>}
-                    {!daProvare && p.commento && <p class="voce-commento">{p.commento}</p>}
-                    {p.menu?.voci.some((v) => porzioni(v) > 0) && (
-                      <p class="voce-presi">
-                        Avete preso{" "}
-                        {p.menu.voci
-                          .filter((v) => porzioni(v) > 0)
-                          .map((v) => (porzioni(v) > 1 ? `${v.nome} ×${porzioni(v)}` : v.nome))
-                          .join(", ")}
-                      </p>
-                    )}
-                  </div>
-                  <Miniatura id={p.foto[0]} classe="voce-foto" />
-                </div>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <ul class="schede">{visibili.map(scheda)}</ul>
       )}
 
       <nav class="barra">
@@ -198,5 +218,71 @@ export function Elenco({ posti: tutti, sezione, onSezione, onApri, onSonoQui, on
         )}
       </nav>
     </div>
+  );
+}
+
+function Nessuno({ testo, onAzzera }: { testo: string; onAzzera: () => void }) {
+  return (
+    <div class="nessuno">
+      <p>{testo}</p>
+      <button class="testuale" onClick={onAzzera}>
+        Togli ricerca e filtri
+      </button>
+    </div>
+  );
+}
+
+function VoceElenco({ p, cercate, qui, onApri }: { p: Posto; cercate: string[]; qui?: Posizione; onApri: (id: string) => void }) {
+  const daProvare = desiderato(p);
+  const citta = localita(p.indirizzo);
+  const strada = via(p.indirizzo);
+  const data = formattaData(p.visitatoIl);
+  const distanza = qui && p.lat !== undefined && p.lng !== undefined ? formattaDistanza(distanzaM(qui, { lat: p.lat, lng: p.lng })) : undefined;
+  const presi = p.menu?.voci.filter((v) => porzioni(v) > 0) ?? [];
+  const trovate = vociTrovate(p, cercate);
+
+  return (
+    <li>
+      <button class="voce" data-cat={p.categoria} data-desiderato={daProvare} onClick={() => onApri(p.id)}>
+        <Linguetta categoria={p.categoria} testo={p.tipo} />
+        <div class="voce-corpo">
+          <div class="voce-testo">
+            <h3>{p.nome}</h3>
+            {(citta || strada || p.indirizzo || distanza) && (
+              <p class="voce-dove">
+                {citta || strada ? (
+                  <>
+                    {citta && <strong class="voce-citta">{citta}</strong>}
+                    {strada && <span class="voce-via">{strada}</span>}
+                  </>
+                ) : (
+                  p.indirizzo && <span class="voce-via">{p.indirizzo}</span>
+                )}
+                {distanza && <span class="distanza">{distanza}</span>}
+              </p>
+            )}
+            {(p.voto || data) && (
+              <p class="voce-meta">
+                <VotoIcone categoria={p.categoria} voto={p.voto} dim={16} />
+                {data && <span>{data}</span>}
+              </p>
+            )}
+            {daProvare && p.nota && <p class="voce-commento">{p.nota}</p>}
+            {daProvare && p.fonte && <p class="voce-fonte">{eLink(p.fonte) ? `Visto su ${dominio(p.fonte)}` : p.fonte}</p>}
+            {!daProvare && p.commento && <p class="voce-commento">{p.commento}</p>}
+            {trovate.length > 0 ? (
+              <p class="voce-presi">Nel menu: {trovate.join(", ")}</p>
+            ) : (
+              presi.length > 0 && (
+                <p class="voce-presi">
+                  Avete preso {presi.map((v) => (porzioni(v) > 1 ? `${v.nome} ×${porzioni(v)}` : v.nome)).join(", ")}
+                </p>
+              )
+            )}
+          </div>
+          <Miniatura id={p.foto[0]} classe="voce-foto" />
+        </div>
+      </button>
+    </li>
   );
 }

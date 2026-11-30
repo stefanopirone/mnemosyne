@@ -11,7 +11,7 @@ describe("formati", () => {
 
   it("località dall'indirizzo", () => {
     expect(localita("Via dell'Esempio, 12, 40124 Bologna BO, Italia")).toBe("Bologna");
-    expect(localita("Osteria, Via Esempio, Giulianova")).toBe("Via Esempio");
+    expect(localita("Osteria, Via Esempio, Giulianova")).toBe("Giulianova");
     expect(localita("Bologna")).toBe("Bologna");
   });
 
