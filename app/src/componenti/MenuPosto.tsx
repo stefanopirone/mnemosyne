@@ -187,7 +187,7 @@ export function MenuPosto({ posto, onAggiornato, onApriFoto }: Props) {
     }
   };
 
-  /** Porzioni di un piatto: ogni tocco ne aggiunge una, "−" ne toglie una. */
+  /** Porzioni di un piatto, da 0 a 99. */
   const imposta = (id: string, n: number) =>
     cambiaVoci((vs) =>
       vs.map((v) => {
@@ -405,7 +405,7 @@ export function MenuPosto({ posto, onAggiornato, onApriFoto }: Props) {
 
       {menu.voci.length > 0 && (
         <>
-          {!modifica && !presi.length && <p class="aiuto">Tocca un piatto per ogni porzione ordinata.</p>}
+          {!modifica && !presi.length && <p class="aiuto">Con + e − segnate quante porzioni avete preso di ogni piatto.</p>}
           <div class="menu-strumenti">
             {!modifica && (
               <button class="filtro" aria-pressed={soloPresi} onClick={() => setSoloPresi(!soloPresi)}>
@@ -473,37 +473,54 @@ export function MenuPosto({ posto, onAggiornato, onApriFoto }: Props) {
   );
 }
 
-/** Una voce del menu: ogni tocco aggiunge una porzione, "−" ne toglie una. */
+/** Una voce del menu con le porzioni ordinate: "−", il numero (si può anche scrivere) e "+". */
 function VoceOrdinabile({ voce: v, onCambia }: { voce: VoceMenu; onCambia: (n: number) => void }) {
   const n = porzioni(v);
   const nome = v.nome || "Voce senza nome";
   return (
     <li class="voce-menu" data-preso={n > 0}>
-      <button
-        class="voce-tocco"
-        onClick={() => onCambia(n + 1)}
-        aria-label={n ? `${nome}: ${n} ${n === 1 ? "porzione" : "porzioni"}. Tocca per aggiungerne una` : `${nome}: tocca per segnarlo come ordinato`}
-      >
-        <span class="spunta" aria-hidden="true">
-          {n === 1 ? (
-            <svg viewBox="0 0 24 24" width="16" height="16">
-              <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          ) : n > 1 ? (
-            n
-          ) : null}
-        </span>
-        <span class="voce-menu-testo">
-          <span class="voce-menu-nome">{nome}</span>
-          {v.descrizione && <span class="voce-menu-descrizione">{v.descrizione}</span>}
-        </span>
+      <span class="voce-menu-testo">
+        <span class="voce-menu-nome">{nome}</span>
+        {v.descrizione && <span class="voce-menu-descrizione">{v.descrizione}</span>}
         {v.prezzo && <span class="prezzo">{mostraPrezzo(v.prezzo)}</span>}
-      </button>
-      {n > 0 && (
-        <button class="meno" onClick={() => onCambia(n - 1)} aria-label={`Togli una porzione di ${nome}`}>
-          −
-        </button>
-      )}
+      </span>
+      <Porzioni n={n} nome={nome} onCambia={onCambia} />
     </li>
+  );
+}
+
+function Porzioni({ n, nome, onCambia }: { n: number; nome: string; onCambia: (n: number) => void }) {
+  // Il campo può restare vuoto mentre si scrive; vuoto vuol dire zero quando si esce.
+  const [vuoto, setVuoto] = useState(false);
+  return (
+    <div class="contatore" role="group" aria-label={`Porzioni di ${nome}`}>
+      <button class="passo" onClick={() => onCambia(n - 1)} disabled={n === 0} aria-label={`Una porzione in meno di ${nome}`}>
+        −
+      </button>
+      <input
+        class="porzioni-numero"
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        maxLength={2}
+        value={vuoto ? "" : String(n)}
+        aria-label={`Numero di porzioni di ${nome}`}
+        onFocus={(e) => e.currentTarget.select()}
+        onInput={(e) => {
+          const cifre = e.currentTarget.value.replace(/\D/g, "").slice(0, 2);
+          e.currentTarget.value = cifre;
+          setVuoto(cifre === "");
+          if (cifre !== "") onCambia(Number(cifre));
+        }}
+        onBlur={() => {
+          if (vuoto) onCambia(0);
+          setVuoto(false);
+        }}
+        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+      />
+      <button class="passo" onClick={() => onCambia(n + 1)} disabled={n >= 99} aria-label={`Una porzione in più di ${nome}`}>
+        +
+      </button>
+    </div>
   );
 }
