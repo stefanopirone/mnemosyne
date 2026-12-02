@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { creaHandler } from "../src/handler.js";
-import { cerca, daLink, vicino } from "../src/servizi.js";
+import { cerca, daLink, indirizzo, vicino } from "../src/servizi.js";
 import { corpoJson, dipendenze, fintoFetch, header, inizia, json, redirect, type Rotta } from "./finto-fetch.js";
 
 /** Coordinate di prova: centro di Bologna. I posti sono inventati. */
@@ -275,5 +275,26 @@ describe("dentro l'app, nel browser", () => {
     expect(r.candidati[0]!.nome).toBe("Osteria dell'Esempio");
     expect(new URL(f.chiamate[0]!.url).searchParams.get("q")).toBe("Osteria dell Esempio, Bologna");
     expect(header(f.chiamate[0]!, "user-agent")).toBeUndefined();
+  });
+});
+
+describe("indirizzo scritto a mano (/indirizzo)", () => {
+  const rotta: Rotta = {
+    quando: inizia("https://nominatim.openstreetmap.org/search"),
+    risposta: () => json([{ lat: "41.8981", lon: "12.4558", display_name: "14, Via di Prova, Roma", address: { road: "Via di Prova", house_number: "14", postcode: "00165", city: "Roma", country_code: "it" } }]),
+  };
+
+  it("aggiunge la città se manca e restituisce il punto", async () => {
+    const f = fintoFetch([rotta]);
+    const r = await indirizzo("via di prova 14", "Roma", dipendenze(f.fn, { browser: true }));
+    expect(new URL(f.chiamate[0]!.url).searchParams.get("q")).toBe("via di prova 14, Roma");
+    expect(r.trovato).toEqual({ indirizzo: "Via di Prova 14, 00165 Roma", lat: 41.8981, lng: 12.4558 });
+  });
+
+  it("non ripete la città già scritta; se non trova nulla lo dice", async () => {
+    const f = fintoFetch([{ quando: inizia("https://nominatim.openstreetmap.org/search"), risposta: () => json([]) }]);
+    const r = await indirizzo("Via Inesistente 1, Roma", "Roma", dipendenze(f.fn, { browser: true }));
+    expect(new URL(f.chiamate[0]!.url).searchParams.get("q")).toBe("Via Inesistente 1, Roma");
+    expect(r.trovato).toBeUndefined();
   });
 });

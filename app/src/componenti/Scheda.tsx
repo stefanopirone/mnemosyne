@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { aggiornaPosto, aggiungiFoto, eliminaFoto, eliminaPosto, leggiPosto, segnaVisitato } from "../archivio";
 import { preparaFoto } from "../foto";
 import { formattaData, oggi } from "../formato";
@@ -9,6 +9,7 @@ import { MenuPosto } from "./MenuPosto";
 import { TestoAutosalvato } from "./TestoAutosalvato";
 import { VotoScelta } from "./Linguetta";
 import { scomponiIndirizzo } from "../../../servizio/src/indirizzo";
+import { api } from "../api";
 
 interface Props {
   id: string;
@@ -183,8 +184,7 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
             if (v) void aggiorna({ nome: v });
           }}
         />
-        {posto.indirizzo && <Indirizzo testo={posto.indirizzo} />}
-        {posto.lat === undefined && <p class="aiuto">Senza posizione: non compare sulla mappa.</p>}
+        <CampoIndirizzo posto={posto} aggiorna={aggiorna} />
         <div class="azioni">
           {(posto.mapsUrl || posto.lat !== undefined) && (
             <a
@@ -337,5 +337,103 @@ function Indirizzo({ testo }: { testo: string }) {
         </span>
       )}
     </p>
+  );
+}
+
+type StatoIndirizzo = { fase: "vista"; esito?: string } | { fase: "modifica" } | { fase: "cerco" };
+
+/**
+ * Indirizzo del posto, modificabile. Quello scritto a mano si cerca su OpenStreetMap:
+ * se c'è, il posto prende il suo punto sulla mappa.
+ */
+function CampoIndirizzo({ posto, aggiorna }: { posto: Posto; aggiorna: (m: Partial<Posto>) => Promise<Posto> }) {
+  const [stato, setStato] = useState<StatoIndirizzo>({ fase: "vista" });
+  const i = scomponiIndirizzo(posto.indirizzo);
+  // Se l'indirizzo è solo la città (posto preso da un link), si parte dal campo vuoto
+  const iniziale = i.via ? posto.indirizzo ?? "" : "";
+  const [testo, setTesto] = useState(iniziale);
+  const senzaPunto = posto.lat === undefined;
+  const campo = useRef<HTMLInputElement>(null);
+  // Subito dopo il tocco, così sul telefono si apre la tastiera
+  useLayoutEffect(() => {
+    if (stato.fase === "modifica") campo.current?.focus();
+  }, [stato.fase]);
+
+  const salva = async (e: Event) => {
+    e.preventDefault();
+    const t = testo.trim();
+    if (t.length < 3) return;
+    setStato({ fase: "cerco" });
+    let esito: string;
+    try {
+      const r = await api.indirizzo(t, i.citta);
+      if (r.trovato) {
+        const { indirizzo, lat, lng } = r.trovato;
+        await aggiorna({
+          indirizzo,
+          lat,
+          lng,
+          // Su Google Maps nome e indirizzo portano alla scheda del locale; un link Google già salvato resta
+          mapsUrl: posto.placeId ? posto.mapsUrl : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${posto.nome}, ${indirizzo}`)}`,
+        });
+        esito = senzaPunto ? "Trovato: ora è sulla mappa." : "Indirizzo aggiornato, anche sulla mappa.";
+      } else {
+        await aggiorna({ indirizzo: i.citta && !t.toLowerCase().includes(i.citta.toLowerCase()) ? `${t}, ${i.citta}` : t });
+        esito = "Salvato, ma questo indirizzo sulla mappa non lo trovo: controlla via e numero.";
+      }
+    } catch (err) {
+      await aggiorna({ indirizzo: t });
+      esito = `Salvato senza punto sulla mappa: ${(err as Error).message}`;
+    }
+    setStato({ fase: "vista", esito });
+  };
+
+  if (stato.fase !== "vista") {
+    return (
+      <form class="campo-indirizzo" onSubmit={salva}>
+        <label>
+          <span class="etichetta">Indirizzo</span>
+          <input
+            value={testo}
+            onInput={(e) => setTesto(e.currentTarget.value)}
+            placeholder="Via e numero civico"
+            autocomplete="off"
+            enterKeyHint="done"
+            disabled={stato.fase === "cerco"}
+            ref={campo}
+          />
+        </label>
+        {i.citta && !i.via && <p class="aiuto">La città, {i.citta}, la aggiungo io.</p>}
+        <div class="azioni">
+          <button class="primario" type="submit" disabled={stato.fase === "cerco" || testo.trim().length < 3}>
+            {stato.fase === "cerco" ? "Cerco sulla mappa…" : "Salva"}
+          </button>
+          <button class="secondario" type="button" onClick={() => setStato({ fase: "vista" })} disabled={stato.fase === "cerco"}>
+            Annulla
+          </button>
+        </div>
+      </form>
+    );
+  }
+
+  const apri = () => {
+    setTesto(iniziale);
+    setStato({ fase: "modifica" });
+  };
+  return (
+    <div class="blocco-indirizzo">
+      {posto.indirizzo && <Indirizzo testo={posto.indirizzo} />}
+      {stato.esito && <p class="esito-indirizzo" role="status">{stato.esito}</p>}
+      {senzaPunto && !stato.esito && <p class="aiuto">Senza posizione: non compare sulla mappa.</p>}
+      {senzaPunto && !i.via ? (
+        <button class="secondario aggiungi-indirizzo" onClick={apri}>
+          <Icona nome="qui" dim={18} /> Scrivi l'indirizzo
+        </button>
+      ) : (
+        <button class="testuale" onClick={apri}>
+          Correggi l'indirizzo
+        </button>
+      )}
+    </div>
   );
 }

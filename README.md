@@ -23,6 +23,7 @@ servizio/   logica per trovare i posti. Gira dentro l'app (OpenStreetMap) o come
 - **Da provare**: i posti dove volete andare (visti in un post, letti in un articolo, consigliati). Si aggiungono con nome o link; un link che non si legge (un post) resta come fonte. Scheda ridotta: perché ci volete andare, dove l'avete visto, "Ci siamo stati". Toccando "Sono qui" in un posto che era da provare, passa da solo tra quelli vissuti con la data di oggi. Sulla mappa hanno il segnaposto vuoto.
 - **Voto** con l'icona del posto: posate dove si mangia, letto dove si dorme, stella per il resto.
 - **Cuore** per i preferiti, in basso a destra su ogni scheda della lista: si tocca e si ritocca senza aprire il posto. C'è anche nella scheda, e il filtro "Preferiti" mostra solo quelli.
+- **Indirizzo a mano**: nella scheda "Scrivi l'indirizzo" (o "Correggi l'indirizzo"); l'app lo cerca su OpenStreetMap, aggiunge da sola la città se già nota e, se lo trova, mette il posto sulla mappa. Se non lo trova lo salva com'è scritto.
 - **Dove sta**: in lista città in evidenza e via accanto; anche gli indirizzi salvati in precedenza da OpenStreetMap vengono ripuliti.
 - **Ricerca** in tutto il cassetto, vissuti e da provare insieme, divisi in due gruppi: senza badare ad accenti e maiuscole, tutte le parole devono esserci ("tortellini bologna"), trova nomi, città, commenti, note e piatti del menu. Filtri per categoria e città, ordine per recenti, più vicini o voto; anche sulla mappa.
 

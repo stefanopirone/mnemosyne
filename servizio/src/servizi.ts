@@ -4,8 +4,8 @@ import { leggiWeb } from "./fonti/web.js";
 import { seguiRedirect } from "./http.js";
 import { distanzaM } from "./luoghi/categorie.js";
 import { cercaGoogle, vicinoGoogle } from "./luoghi/google.js";
-import { cercaOsm, cercaParoleInZona, trovaCitta, vicinoOsm } from "./luoghi/osm.js";
-import { paroleDistintive, paroleInComune } from "./luoghi/parole.js";
+import { cercaOsm, cercaParoleInZona, geocodificaOsm, trovaCitta, vicinoOsm } from "./luoghi/osm.js";
+import { normalizzaTesto, paroleDistintive, paroleInComune } from "./luoghi/parole.js";
 import { normalizza, type LinkNormalizzato } from "./normalizza.js";
 import type { Candidato, Dipendenze, Letto, Punto, Risposta } from "./tipi.js";
 
@@ -42,6 +42,30 @@ export async function cerca(testo: unknown, lat: unknown, lng: unknown, deps: Di
   const note: string[] = [];
   const candidati = await cercaNome(testo.trim(), deps, note, punto(lat, lng));
   return { candidati, note };
+}
+
+export interface RispostaIndirizzo {
+  /** Assente se l'indirizzo sulla mappa non si trova: si tiene quello scritto. */
+  trovato?: { indirizzo: string; lat: number; lng: number };
+  note: string[];
+}
+
+/** POST /indirizzo { testo, citta? } — l'indirizzo scritto a mano diventa un punto sulla mappa. */
+export async function indirizzo(testo: unknown, citta: unknown, deps: Dipendenze): Promise<RispostaIndirizzo> {
+  if (typeof testo !== "string" || testo.trim().length < 3) throw new ErroreRichiesta("Scrivi l'indirizzo");
+  const t = testo.trim();
+  // "Via Esempio 3" in un posto di Roma: la città la si aggiunge, se non l'hai scritta.
+  const c = typeof citta === "string" ? citta.trim() : "";
+  const query = c && !normalizzaTesto(t).includes(normalizzaTesto(c)) ? `${t}, ${c}` : t;
+  const note: string[] = [];
+  try {
+    const trovato = await geocodificaOsm(query, deps);
+    if (!trovato) note.push(`indirizzo non trovato: ${query}`);
+    return { trovato, note };
+  } catch (e) {
+    note.push(String(e));
+    return { note };
+  }
 }
 
 /** POST /vicino { lat, lng, raggio? } — "Sono qui". */

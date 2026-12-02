@@ -186,3 +186,15 @@ export async function cercaParoleInZona(parole: string[], zona: Zona, deps: Dipe
     }];
   });
 }
+
+/** Da un indirizzo scritto a mano al punto sulla mappa: gli indirizzi su OpenStreetMap ci sono anche quando il locale manca. */
+export async function geocodificaOsm(testo: string, deps: Dipendenze): Promise<{ indirizzo: string; lat: number; lng: number } | undefined> {
+  const q = new URLSearchParams({ q: testo, format: "jsonv2", limit: "1", addressdetails: "1", "accept-language": "it" });
+  const r = await chiama(deps.fetch, `https://nominatim.openstreetmap.org/search?${q}`, { headers: intestazioni(deps) });
+  if (!r.ok) throw new Error(`Nominatim: HTTP ${r.status}`);
+  const x = ((await jsonSicuro<RisultatoNominatim[]>(r)) ?? [])[0];
+  const lat = Number(x?.lat);
+  const lng = Number(x?.lon);
+  if (!x || !Number.isFinite(lat) || !Number.isFinite(lng)) return undefined;
+  return { indirizzo: indirizzoNominatim(x) ?? testo, lat, lng };
+}

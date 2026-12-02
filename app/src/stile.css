@@ -204,6 +204,14 @@ h1 { font: 600 34px/1.1 var(--serif); letter-spacing: -0.01em; margin: 8px 0 0; 
 .indirizzo { margin: 0; color: var(--inchiostro-2); font-size: 15px; }
 .indirizzo .citta { display: block; color: var(--inchiostro); font-size: 16px; }
 .indirizzo .via { display: block; }
+.blocco-indirizzo { display: grid; justify-items: start; gap: 4px; }
+.blocco-indirizzo .testuale { padding: 4px 0; font-size: 14px; }
+.aggiungi-indirizzo { margin-top: 4px; }
+.esito-indirizzo { margin: 0; font-size: 14px; color: var(--inchiostro-2); }
+.campo-indirizzo { display: grid; gap: 8px; }
+.campo-indirizzo label { display: grid; gap: 6px; }
+.campo-indirizzo input { height: 46px; border: 1px solid var(--riga-forte); border-radius: 10px; padding: 0 12px; font-size: 16px; background: var(--cartoncino); color: var(--inchiostro); }
+.campo-indirizzo .aiuto { margin: 0; }
 .azioni { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 .azioni .secondario { height: 42px; font-size: 15px; padding: 0 14px; border-radius: 12px; }
 

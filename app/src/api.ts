@@ -1,5 +1,5 @@
 import { ErroreMenu, leggiMenuDaLink, type MenuLetto } from "../../servizio/src/menu";
-import { cerca as cercaDiretto, daLink as linkDiretto, vicino as vicinoDiretto } from "../../servizio/src/servizi";
+import { cerca as cercaDiretto, daLink as linkDiretto, indirizzo as indirizzoDiretto, vicino as vicinoDiretto, type RispostaIndirizzo } from "../../servizio/src/servizi";
 import type { Dipendenze } from "../../servizio/src/tipi";
 import { rispostaDemo } from "./demo";
 import type { Candidato, Punto } from "./tipi";
@@ -110,8 +110,37 @@ async function menu(url: string): Promise<MenuLetto> {
   return { voci: j.voci ?? [], fonte: j.fonte ?? "testo", note: j.note ?? [] };
 }
 
+/** L'indirizzo scritto a mano diventa un punto sulla mappa (OpenStreetMap). */
+async function indirizzo(testo: string, citta?: string): Promise<RispostaIndirizzo> {
+  if (modo === "demo") {
+    await new Promise((ok) => setTimeout(ok, 300));
+    return { trovato: { indirizzo: citta && !testo.includes(citta) ? `${testo}, ${citta}` : testo, lat: 44.4949, lng: 11.3431 }, note: ["demo"] };
+  }
+  if (modo === "servizio") {
+    let r: Response;
+    try {
+      r = await fetch(`${SERVIZIO}/indirizzo`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}) },
+        body: JSON.stringify({ testo, citta }),
+      });
+    } catch {
+      throw new ErroreServizio(NIENTE_RETE);
+    }
+    const j = (await r.json().catch(() => ({}))) as Partial<RispostaIndirizzo> & { errore?: string };
+    if (!r.ok) throw new ErroreServizio(j.errore ?? `Il servizio ha risposto ${r.status}`);
+    return { trovato: j.trovato, note: j.note ?? [] };
+  }
+  try {
+    return await indirizzoDiretto(testo, citta, depsDirette);
+  } catch (e) {
+    throw new ErroreServizio(navigator.onLine === false ? NIENTE_RETE : (e as Error).message);
+  }
+}
+
 export const api = {
   menu,
+  indirizzo,
   vicino: (p: Punto, raggio: number) => post("/vicino", { lat: p.lat, lng: p.lng, raggio }),
   cerca: (testo: string, vicinoA?: Punto) => post("/cerca", { testo, lat: vicinoA?.lat, lng: vicinoA?.lng }),
   link: (url: string) => post("/link", { url }),
