@@ -125,3 +125,64 @@ export async function vicinoOsm(p: Punto, raggioM: number, deps: Dipendenze): Pr
     .sort((a, b) => (a.distanzaM ?? 0) - (b.distanzaM ?? 0))
     .slice(0, 10);
 }
+
+export interface Zona {
+  nome: string;
+  centro: Punto;
+  /** sud, ovest, nord, est */
+  box: [number, number, number, number];
+}
+
+/** Dove sta una città, con i suoi confini: per cercare i locali solo lì dentro. */
+export async function trovaCitta(nome: string, deps: Dipendenze): Promise<Zona | undefined> {
+  const q = new URLSearchParams({ q: nome, format: "jsonv2", limit: "1", featureType: "settlement", "accept-language": "it" });
+  const r = await chiama(deps.fetch, `https://nominatim.openstreetmap.org/search?${q}`, { headers: intestazioni(deps) });
+  if (!r.ok) throw new Error(`Nominatim: HTTP ${r.status}`);
+  const x = ((await jsonSicuro<(RisultatoNominatim & { boundingbox?: string[] })[]>(r)) ?? [])[0];
+  const b = x?.boundingbox?.map(Number);
+  const lat = Number(x?.lat);
+  const lng = Number(x?.lon);
+  if (!x || !b || b.length !== 4 || b.some((n) => !Number.isFinite(n)) || !Number.isFinite(lat) || !Number.isFinite(lng)) return undefined;
+  // Nominatim dà [sud, nord, ovest, est]
+  return { nome: x.name || nome, centro: { lat, lng }, box: [b[0]!, b[2]!, b[1]!, b[3]!] };
+}
+
+export function queryParole(parole: string[], box: Zona["box"]): string {
+  const re = parole.map((p) => p.replace(/[^\p{L}\p{N}]/gu, "")).filter(Boolean).join("|");
+  const dentro = `(${box.join(",")})`;
+  const chiavi = ["amenity", "tourism", "shop", "leisure"];
+  return `[out:json][timeout:20];(\n${chiavi.map((k) => `nwr["name"~"${re}",i]["${k}"]${dentro};`).join("\n")}\n);out center tags 80;`;
+}
+
+/** I locali della zona che hanno nel nome almeno una delle parole. */
+export async function cercaParoleInZona(parole: string[], zona: Zona, deps: Dipendenze): Promise<Candidato[]> {
+  const r = await chiama(
+    deps.fetch,
+    "https://overpass-api.de/api/interpreter",
+    {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", ...intestazioni(deps) },
+      body: `data=${encodeURIComponent(queryParole(parole, zona.box))}`,
+    },
+    25_000,
+  );
+  if (!r.ok) throw new Error(`Overpass: HTTP ${r.status}`);
+  const j = await jsonSicuro<{ elements?: ElementoOverpass[] }>(r);
+  return (j?.elements ?? []).flatMap((e) => {
+    const lat = e.lat ?? e.center?.lat;
+    const lng = e.lon ?? e.center?.lon;
+    const t = e.tags ?? {};
+    if (lat === undefined || lng === undefined || !t.name) return [];
+    return [{
+      id: `osm:${e.type}/${e.id}`,
+      nome: t.name,
+      indirizzo: indirizzoOsm({ ...t, "addr:city": t["addr:city"] ?? zona.nome }),
+      lat,
+      lng,
+      categoria: categoriaDaTagOsm(t),
+      tipo: etichettaOsm(t),
+      mapsUrl: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
+      fonte: "osm" as const,
+    }];
+  });
+}

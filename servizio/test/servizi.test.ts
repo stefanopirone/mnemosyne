@@ -216,6 +216,53 @@ describe("dentro l'app, nel browser", () => {
     expect(r.note.join()).toContain("link breve");
   });
 
+  it("TripAdvisor: la regione in coda non fa parte della città", async () => {
+    const f = fintoFetch([{ quando: inizia("https://nominatim.openstreetmap.org/search"), risposta: () => json([{ lat: "41.9", lon: "12.5", name: "Trattoria Esempio", category: "amenity", type: "restaurant", osm_type: "node", osm_id: 9 }]) }]);
+    const r = await daLink("https://www.tripadvisor.it/Restaurant_Review-g187791-d1-Reviews-Trattoria_Esempio-Rome_Lazio.html", dipendenze(f.fn, { browser: true }));
+    expect(r.letto?.citta).toBe("Rome");
+    expect(new URL(f.chiamate[0]!.url).searchParams.get("q")).toBe("Trattoria Esempio, Rome");
+  });
+
+  describe("nome del link che sulla mappa non c'è", () => {
+    // Il link dice "Sakaba di Koji Nakai", OpenStreetMap lo conosce come "Sakaba Ie Koji" (i dati sono di prova)
+    const LINK = "https://www.tripadvisor.it/Restaurant_Review-g187791-d34125595-Reviews-Sakaba_di_Koji_Nakai-Rome_Lazio.html";
+    const nominatim = (citta: unknown[]): Rotta => ({
+      quando: inizia("https://nominatim.openstreetmap.org/search"),
+      risposta: (url) => json(new URL(url).searchParams.get("featureType") === "settlement" ? citta : []),
+    });
+    const ROMA = { lat: "41.8933", lon: "12.4829", name: "Roma", boundingbox: ["41.6556", "42.1410", "12.2344", "12.8558"] };
+    const el = (id: number, name: string, tags: Record<string, string>) => ({ type: "node", id, lat: 41.9 + id / 1000, lon: 12.46, tags: { name, ...tags } });
+
+    it("propone i locali della città con parole in comune, poi il posto del link", async () => {
+      const f = fintoFetch([
+        nominatim([ROMA]),
+        {
+          quando: inizia("https://overpass-api.de/api/interpreter"),
+          risposta: () => json({ elements: [
+            el(1, "Koji Parrucchieri", { shop: "hairdresser" }),
+            el(2, "Ie Koji", { amenity: "restaurant", "addr:street": "Via Esempio", "addr:housenumber": "3" }),
+            el(3, "Sakaba Ie Koji", { amenity: "restaurant" }),
+            el(4, "Bar Centrale", { amenity: "bar" }),
+          ] }),
+        },
+      ]);
+      const r = await daLink(LINK, dipendenze(f.fn, { browser: true }));
+      expect(r.candidati.map((c) => c.nome)).toEqual(["Sakaba Ie Koji", "Ie Koji", "Koji Parrucchieri", "Sakaba di Koji Nakai"]);
+      expect(r.candidati[1]!.indirizzo).toBe("Via Esempio 3, Roma");
+      const query = decodeURIComponent(String(f.chiamate.find((c) => c.url.includes("overpass"))!.init!.body));
+      expect(query).toContain('["name"~"sakaba|koji|nakai",i]["amenity"](41.6556,12.2344,42.141,12.8558)');
+      expect(r.candidati.at(-1)).toMatchObject({ fonte: "link", indirizzo: "Roma", categoria: "cibo" });
+      expect(r.candidati.at(-1)!.lat).toBeUndefined();
+      expect(r.candidati.at(-1)!.mapsUrl).toContain(encodeURIComponent("Sakaba di Koji Nakai, Roma"));
+    });
+
+    it("se non trova neanche la città, propone comunque il posto del link", async () => {
+      const f = fintoFetch([nominatim([])]);
+      const r = await daLink(LINK, dipendenze(f.fn, { browser: true }));
+      expect(r.candidati).toEqual([expect.objectContaining({ nome: "Sakaba di Koji Nakai", indirizzo: "Rome", categoria: "cibo", fonte: "link" })]);
+    });
+  });
+
   it("TripAdvisor funziona anche dal browser", async () => {
     const f = fintoFetch([{
       quando: inizia("https://nominatim.openstreetmap.org/search"),

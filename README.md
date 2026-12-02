@@ -16,6 +16,7 @@ servizio/   logica per trovare i posti. Gira dentro l'app (OpenStreetMap) o come
 - **Aggiungi → Nome o link**, per un posto già visitato. Va bene il nome ("Trattoria da Gianni Bologna") oppure un link:
   - Google Maps, con il pin preciso (i link brevi `maps.app.goo.gl` solo passando dal servizio);
   - TripAdvisor, Booking, TheFork: nome (e su TripAdvisor città e tipo) presi dall'URL, senza leggere la pagina;
+    se con quel nome il posto sulla mappa non c'è (locale nuovo, o registrato con un altro nome), l'app cerca nella città i locali con parole del nome in comune e propone comunque il posto com'è nel link, senza punto sulla mappa ("Apri in Maps" lo cerca per nome);
   - il sito della struttura, passando dal servizio: nome e indirizzo dai dati strutturati (schema.org) o dal titolo.
 - **La scheda**: foto a carosello (anche HEIC, ridotte a ~300 KB l'una), voto, data, il commento su un cartoncino a righe che si salva da solo mentre scrivi.
 - **Il menu** (per i posti dove si mangia): una foto, un PDF o un link (anche a un PDF, come quelli dei menu con QR code). Le voci vengono lette e salvate nella scheda, quindi restano anche se il menu online cambia. Accanto a ogni piatto "−", il numero di porzioni (si può anche scrivere) e "+"; in cima compare la "comanda" con le porzioni e la somma dei prezzi, e nell'elenco "Avete preso … ×3". Le voci si correggono a mano.

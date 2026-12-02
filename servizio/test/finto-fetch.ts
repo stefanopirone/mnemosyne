@@ -33,7 +33,7 @@ export const redirect = (location: string, status = 302) => new Response(null, {
 export const inizia = (prefisso: string) => (url: string) => url.startsWith(prefisso);
 
 export function dipendenze(fetchFn: Dipendenze["fetch"], config: Partial<Config> = {}): Dipendenze {
-  return { fetch: fetchFn, config: { ...config } };
+  return { fetch: fetchFn, config: { ...config }, pausa: async () => {} };
 }
 
 export function corpoJson(c: { init?: RequestInit }): Record<string, any> {

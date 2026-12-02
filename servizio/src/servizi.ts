@@ -4,7 +4,8 @@ import { leggiWeb } from "./fonti/web.js";
 import { seguiRedirect } from "./http.js";
 import { distanzaM } from "./luoghi/categorie.js";
 import { cercaGoogle, vicinoGoogle } from "./luoghi/google.js";
-import { cercaOsm, vicinoOsm } from "./luoghi/osm.js";
+import { cercaOsm, cercaParoleInZona, trovaCitta, vicinoOsm } from "./luoghi/osm.js";
+import { paroleDistintive, paroleInComune } from "./luoghi/parole.js";
 import { normalizza, type LinkNormalizzato } from "./normalizza.js";
 import type { Candidato, Dipendenze, Letto, Punto, Risposta } from "./tipi.js";
 
@@ -130,7 +131,7 @@ export async function daLink(url: unknown, deps: Dipendenze): Promise<Risposta> 
   if (p) {
     // Con le coordinate del link si tiene in testa il risultato più vicino al pin.
     candidati = candidati
-      .map((c) => ({ ...c, distanzaM: distanzaM(p, c) }))
+      .map((c) => ({ ...c, distanzaM: c.lat !== undefined && c.lng !== undefined ? distanzaM(p, { lat: c.lat, lng: c.lng }) : undefined }))
       .sort((a, b) => (a.distanzaM ?? 0) - (b.distanzaM ?? 0));
     const vicinoAlPin = candidati[0] && (candidati[0].distanzaM ?? Infinity) <= STESSO_POSTO_M;
     if (!vicinoAlPin) {
@@ -147,9 +148,60 @@ export async function daLink(url: unknown, deps: Dipendenze): Promise<Risposta> 
     }
   }
 
+  if (!p && candidati.length === 0 && letto.nome) {
+    // Il nome del link non c'è sulla mappa (locale nuovo, o registrato con un altro nome):
+    // si cercano nella città i locali con parole del nome in comune, e in fondo si propone il posto così com'è nel link.
+    const { simili, citta } = await similiNellaCitta(letto, deps, note);
+    candidati = [...simili, postoDalLink(letto, citta)];
+  }
+
   // La categoria letta dal link (es. Hotel_Review su TripAdvisor) vince su un "altro" generico.
   if (letto.categoria) {
     candidati = candidati.map((c) => (c.categoria === "altro" ? { ...c, categoria: letto.categoria! } : c));
   }
   return { candidati, letto, note };
+}
+
+const pausa = (deps: Dipendenze, ms: number) => (deps.pausa ?? ((n: number) => new Promise<void>((ok) => setTimeout(ok, n))))(ms);
+
+/** Locali della città con parole del nome in comune, i più somiglianti per primi. */
+async function similiNellaCitta(letto: Letto, deps: Dipendenze, note: string[]): Promise<{ simili: Candidato[]; citta?: string }> {
+  if (!letto.citta || !letto.nome) return { simili: [] };
+  const parole = paroleDistintive(letto.nome, letto.citta);
+  try {
+    await pausa(deps, 1100); // Nominatim: non più di una richiesta al secondo
+    const zona = await trovaCitta(letto.citta, deps);
+    if (!zona) {
+      note.push(`città non trovata: ${letto.citta}`);
+      return { simili: [] };
+    }
+    if (parole.length === 0) return { simili: [], citta: zona.nome };
+    const trovati = await cercaParoleInZona(parole, zona, deps);
+    const simili = trovati
+      .map((c) => ({ c, punti: paroleInComune(c.nome, parole) * 2 + (letto.categoria && c.categoria === letto.categoria ? 1 : 0) }))
+      .filter((x) => x.punti >= 2)
+      .sort((a, b) => b.punti - a.punti)
+      .slice(0, 6)
+      .map((x) => x.c);
+    note.push(`nome non trovato: cercate in ${zona.nome} le parole ${parole.join(", ")} (${simili.length} simili)`);
+    return { simili, citta: zona.nome };
+  } catch (e) {
+    note.push(String(e));
+    return { simili: [] };
+  }
+}
+
+/** Il posto come lo descrive il link: nome, città e categoria, senza un punto sulla mappa. */
+function postoDalLink(letto: Letto, citta?: string): Candidato {
+  const dove = citta ?? letto.citta;
+  const nome = letto.nome ?? "Posto dal link";
+  return {
+    id: `link:${letto.url}`,
+    nome,
+    indirizzo: dove,
+    categoria: letto.categoria ?? "altro",
+    // Su Google Maps si ritrova cercandolo per nome
+    mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([nome, dove].filter(Boolean).join(", "))}`,
+    fonte: "link",
+  };
 }

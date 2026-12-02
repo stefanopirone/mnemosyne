@@ -127,9 +127,12 @@ export function Aggiungi({ modo, desiderato, onCambiaModo, onIndietro, onScelto 
   const aMano = async () => {
     const t = testo.trim();
     const link = (t && sembraLink(t) ? primoLink(t) ?? t : undefined) ?? linkInSospeso;
+    const nome = !t || sembraLink(t) ? "Posto senza nome" : t;
     const posto = await creaPosto({
-      nome: !t || sembraLink(t) ? "Posto senza nome" : t,
+      nome,
       categoria: "altro",
+      // Senza posizione, "Apri in Maps" lo cerca per nome
+      mapsUrl: modo !== "qui" && nome !== "Posto senza nome" ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(nome)}` : undefined,
       link: desiderato ? undefined : link,
       fonte: desiderato ? link : undefined,
       stato: desiderato ? "desiderato" : undefined,
@@ -246,6 +249,7 @@ export function Aggiungi({ modo, desiderato, onCambiaModo, onIndietro, onScelto 
                         <div class="candidato-testo">
                           <span class="candidato-nome">{c.nome}</span>
                           <span class="candidato-indirizzo">{c.indirizzo ?? "Posizione dal link"}</span>
+                          {c.lat === undefined && <span class="candidato-nota">Com'è nel link, senza punto sulla mappa</span>}
                           <Linguetta categoria={c.categoria} testo={c.tipo} />
                         </div>
                         {c.distanzaM !== undefined && <span class="distanza">{formattaDistanza(c.distanzaM)}</span>}

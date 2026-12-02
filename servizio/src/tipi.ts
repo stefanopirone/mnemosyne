@@ -9,8 +9,9 @@ export interface Candidato {
   id: string;
   nome: string;
   indirizzo?: string;
-  lat: number;
-  lng: number;
+  /** Manca solo per il posto ricavato da un link che sulla mappa non si trova. */
+  lat?: number;
+  lng?: number;
   categoria: Categoria;
   /** Etichetta leggibile, es. "Ristorante", "Bed and breakfast". */
   tipo?: string;
@@ -59,6 +60,8 @@ export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 export interface Dipendenze {
   fetch: FetchFn;
   config: Config;
+  /** Attesa tra due richieste a Nominatim (al massimo una al secondo); nei test non aspetta. */
+  pausa?: (ms: number) => Promise<void>;
 }
 
 export interface Punto {

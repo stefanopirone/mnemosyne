@@ -82,8 +82,9 @@ export interface Candidato {
   id: string;
   nome: string;
   indirizzo?: string;
-  lat: number;
-  lng: number;
+  /** Manca solo per il posto ricavato da un link che sulla mappa non si trova. */
+  lat?: number;
+  lng?: number;
   categoria: Categoria;
   tipo?: string;
   mapsUrl?: string;
