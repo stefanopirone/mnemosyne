@@ -21,6 +21,8 @@ interface Props {
   modo: Modo;
   /** true = si aggiunge tra i posti da provare. */
   desiderato: boolean;
+  /** Testo arrivato da "Condividi" di un'altra app (es. Google Maps): si cerca subito. */
+  testoIniziale?: string;
   onCambiaModo: (m: Modo) => void;
   onIndietro: () => void;
   /** Posto creato o già presente: si apre la sua scheda, con un eventuale avviso. */
@@ -33,7 +35,10 @@ type Stato =
   | { fase: "risultati"; candidati: Candidato[]; suggerimento?: string }
   | { fase: "errore"; messaggio: string };
 
-export function Aggiungi({ modo, desiderato, onCambiaModo, onIndietro, onScelto }: Props) {
+/** Il campo è su una riga: gli a capo (nome, indirizzo, link condivisi da Maps) diventano " · ", che il servizio sa dividere. */
+const suUnaRiga = (t: string) => t.trim().split(/\s*\n+\s*/).join(" · ");
+
+export function Aggiungi({ modo, desiderato, testoIniziale, onCambiaModo, onIndietro, onScelto }: Props) {
   const [stato, setStato] = useState<Stato>({ fase: "attesa" });
   const [qui, setQui] = useState<Posizione>();
   const [testo, setTesto] = useState("");
@@ -61,19 +66,23 @@ export function Aggiungi({ modo, desiderato, onCambiaModo, onIndietro, onScelto 
     setLinkInSospeso(undefined);
     setStato({ fase: "attesa" });
     if (modo === "qui") void cercaQui();
-    else setTimeout(() => campo.current?.focus(), 50);
+    else if (testoIniziale) {
+      setTesto(suUnaRiga(testoIniziale));
+      void cercaNomeOLink(undefined, suUnaRiga(testoIniziale));
+    } else setTimeout(() => campo.current?.focus(), 50);
   }, [modo]);
 
-  const cercaNomeOLink = async (e?: Event) => {
+  const cercaNomeOLink = async (e?: Event, forzato?: string) => {
     e?.preventDefault();
-    const t = testo.trim();
+    const t = (forzato ?? testo).trim();
     if (t.length < 2) return setErroreCampo("Scrivi il nome del posto o incolla un link.");
     setErroreCampo(undefined);
     const link = sembraLink(t) ? primoLink(t) ?? t : undefined;
     linkUsato.current = link ?? linkInSospeso;
     setStato({ fase: "carico", messaggio: link ? "Leggo il link…" : "Cerco…" });
     try {
-      const r = link ? await api.link(link) : await api.cerca(t);
+      // Con il link va anche il resto del testo: condividendo da Google Maps ci sono nome e indirizzo
+      const r = link ? await api.link(link, t !== link ? t : undefined) : await api.cerca(t);
       if (link && r.candidati.length === 0) {
         // Dal link non si ricava il posto: lo si tiene da parte e si chiede il nome.
         setLinkInSospeso(link);
@@ -179,6 +188,13 @@ export function Aggiungi({ modo, desiderato, onCambiaModo, onIndietro, onScelto 
               aria-describedby={erroreCampo ? "errore-campo" : "aiuto-campo"}
               onInput={(e) => {
                 setTesto(e.currentTarget.value);
+                setErroreCampo(undefined);
+              }}
+              onPaste={(e) => {
+                const incollato = e.clipboardData?.getData("text") ?? "";
+                if (!/\n/.test(incollato.trim())) return;
+                e.preventDefault();
+                setTesto(suUnaRiga(incollato));
                 setErroreCampo(undefined);
               }}
             />

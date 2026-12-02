@@ -7,7 +7,18 @@ import type { Posto } from "./tipi";
 
 export type Sezione = "vissuti" | "desideri";
 
-type Vista = { tipo: "elenco" } | { tipo: "aggiungi"; modo: Modo; desiderato: boolean } | { tipo: "scheda"; id: string; avviso?: string };
+type Vista =
+  | { tipo: "elenco" }
+  | { tipo: "aggiungi"; modo: Modo; desiderato: boolean; testo?: string }
+  | { tipo: "scheda"; id: string; avviso?: string };
+
+/** Quello che arriva da "Condividi" di un'altra app (manifest: share_target), senza doppioni. */
+function testoCondiviso(): string | undefined {
+  const q = new URLSearchParams(location.search);
+  const pezzi = ["titolo", "testo", "link"].map((k) => q.get(k)?.trim()).filter((x): x is string => Boolean(x));
+  const unici = pezzi.filter((p, i) => !pezzi.some((altro, j) => j !== i && altro.includes(p) && (altro !== p || j < i)));
+  return unici.length ? unici.join("\n") : undefined;
+}
 
 /**
  * Navigazione sulla history del browser: il tasto indietro di Android
@@ -40,7 +51,14 @@ export function App() {
   useEffect(() => {
     ricarica();
     void chiediPersistenza();
-    history.replaceState({ tipo: "elenco" } satisfies Vista, "");
+    const condiviso = testoCondiviso();
+    // L'indirizzo della pagina torna pulito: un ricaricamento non ripete la condivisione
+    history.replaceState({ tipo: "elenco" } satisfies Vista, "", condiviso ? location.pathname : undefined);
+    if (condiviso) {
+      // Un posto condiviso da Maps o da un post, di solito, è un posto dove andare
+      cambiaSezione("desideri");
+      vai({ tipo: "aggiungi", modo: "nome", desiderato: true, testo: condiviso });
+    }
     const torna = (e: PopStateEvent) => setVista((e.state as Vista | null) ?? { tipo: "elenco" });
     window.addEventListener("popstate", torna);
     return () => window.removeEventListener("popstate", torna);
@@ -59,6 +77,7 @@ export function App() {
       <Aggiungi
         modo={vista.modo}
         desiderato={vista.desiderato}
+        testoIniziale={vista.testo}
         onCambiaModo={(modo) => vai({ tipo: "aggiungi", modo, desiderato: vista.desiderato }, true)}
         onIndietro={indietro}
         onScelto={(p, avviso) => {

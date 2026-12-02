@@ -16,6 +16,15 @@ export function categoriaDaTipoGoogle(tipo: string | undefined): Categoria {
   return "altro";
 }
 
+/** Da un tipo scritto a parole ("Ristorante giapponese", "B&B", "Museo") o dal nome del posto. */
+export function categoriaDaTesto(testo: string | undefined): Categoria | undefined {
+  if (!testo) return undefined;
+  if (/\b(hotel|albergo|b&b|bed and breakfast|ostello|hostel|agriturismo|residence|locanda|affittacamere|resort|camping|campeggio|rifugio)\b/i.test(testo)) return "dormire";
+  if (/\b(ristorante|pizzeria|trattoria|osteria|hostaria|bar|caff[eè]|pub|bistrot|enoteca|gelateria|pasticceria|panetteria|forno|braceria|sushi|steakhouse|birreria|izakaya|ramen|kebab|paninoteca|piadineria|cantina)\b/i.test(testo)) return "cibo";
+  if (/\b(museo|parco|galleria|teatro|spiaggia|castello|chiesa|basilica|terme|zoo|acquario)\b/i.test(testo)) return "da_fare";
+  return undefined;
+}
+
 /** Tag di OpenStreetMap → categoria del Cassetto. */
 export function categoriaDaTagOsm(tag: Record<string, string | undefined>): Categoria {
   const amenity = tag.amenity ?? "";

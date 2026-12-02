@@ -35,6 +35,8 @@ export interface Letto {
   lat?: number;
   lng?: number;
   categoria?: Categoria;
+  /** Es. "Ristorante giapponese", dal testo condiviso insieme al link. */
+  tipo?: string;
 }
 
 export type TipoLink = "google_maps" | "google_ricerca" | "tripadvisor" | "booking" | "thefork" | "web";

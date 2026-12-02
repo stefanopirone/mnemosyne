@@ -35,7 +35,7 @@ async function diretto(percorso: string, c: Record<string, unknown>): Promise<Ri
   try {
     if (percorso === "/vicino") return await vicinoDiretto(c.lat, c.lng, c.raggio, depsDirette);
     if (percorso === "/cerca") return await cercaDiretto(c.testo, c.lat, c.lng, depsDirette);
-    return await linkDiretto(c.url, depsDirette);
+    return await linkDiretto(c.url, depsDirette, c.testo);
   } catch (e) {
     throw new ErroreServizio(navigator.onLine === false ? NIENTE_RETE : (e as Error).message);
   }
@@ -143,7 +143,8 @@ export const api = {
   indirizzo,
   vicino: (p: Punto, raggio: number) => post("/vicino", { lat: p.lat, lng: p.lng, raggio }),
   cerca: (testo: string, vicinoA?: Punto) => post("/cerca", { testo, lat: vicinoA?.lat, lng: vicinoA?.lng }),
-  link: (url: string) => post("/link", { url }),
+  /** testo: quello che accompagnava il link (da Google Maps: nome e indirizzo). */
+  link: (url: string, testo?: string) => post("/link", { url, testo }),
 };
 
 /** Un link o un nome? Decide quale chiamata fare dal campo "Nome o link". */

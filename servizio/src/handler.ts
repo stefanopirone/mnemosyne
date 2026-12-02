@@ -8,7 +8,7 @@ import type { FetchFn } from "./tipi.js";
  *
  *   POST /vicino  { "lat": 44.49, "lng": 11.34, "raggio"?: 120 }   "Sono qui"
  *   POST /cerca   { "testo": "Osteria ...", "lat"?: ..., "lng"?: ... }
- *   POST /link    { "url": "https://..." }                          Maps, TripAdvisor, Booking, TheFork, sito
+ *   POST /link    { "url": "https://...", "testo"?: "…" }          Maps, TripAdvisor, Booking, TheFork, sito
  *   POST /menu    { "url": "https://..." }                          voci del menu da una pagina web
  *   POST /indirizzo { "testo": "Via …", "citta"?: "Roma" }         l'indirizzo scritto a mano sulla mappa
  *   GET  /salute
@@ -47,7 +47,7 @@ export function creaHandler(config: ConfigServizio, fetchFn: FetchFn = (i, init)
       if (pathname === "/cerca") return json(await cerca(c.testo, c.lat, c.lng, deps));
       if (pathname === "/menu") return json(await leggiMenuDaLink(c.url, deps));
       if (pathname === "/indirizzo") return json(await indirizzo(c.testo, c.citta, deps));
-      return json(await daLink(c.url, deps));
+      return json(await daLink(c.url, deps, c.testo));
     } catch (e) {
       if (e instanceof ErroreRichiesta) return json({ errore: e.message }, 400);
       if (e instanceof ErroreMenu) return json({ errore: e.message, motivo: e.motivo }, 422);

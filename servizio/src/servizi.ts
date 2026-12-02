@@ -1,8 +1,9 @@
 import { leggiUrlMaps } from "./fonti/maps.js";
 import { leggiBooking, leggiRicercaGoogle, leggiTheFork, leggiTripAdvisor } from "./fonti/siti.js";
 import { leggiWeb } from "./fonti/web.js";
+import { leggiTestoCondiviso } from "./fonti/condiviso.js";
 import { seguiRedirect } from "./http.js";
-import { distanzaM } from "./luoghi/categorie.js";
+import { categoriaDaTesto, distanzaM } from "./luoghi/categorie.js";
 import { cercaGoogle, vicinoGoogle } from "./luoghi/google.js";
 import { cercaOsm, cercaParoleInZona, geocodificaOsm, trovaCitta, vicinoOsm } from "./luoghi/osm.js";
 import { normalizzaTesto, paroleDistintive, paroleInComune } from "./luoghi/parole.js";
@@ -172,11 +173,23 @@ export async function leggiLink(url: string, deps: Dipendenze, note: string[]): 
   }
 }
 
-/** POST /link { url } — dal link ai candidati sulla mappa. */
-export async function daLink(url: unknown, deps: Dipendenze): Promise<Risposta> {
+/**
+ * POST /link { url, testo? } — dal link ai candidati sulla mappa.
+ * testo: quello che accompagnava il link (condiviso da Google Maps: nome e indirizzo).
+ */
+export async function daLink(url: unknown, deps: Dipendenze, testo?: unknown): Promise<Risposta> {
   if (typeof url !== "string" || !url.trim()) throw new ErroreRichiesta("Manca il link");
   const note: string[] = [];
   const letto = await leggiLink(url, deps, note);
+  const condiviso = leggiTestoCondiviso(typeof testo === "string" ? testo : undefined);
+  if (condiviso.nome || condiviso.indirizzo) {
+    note.push(`dal testo condiviso: ${JSON.stringify(condiviso)}`);
+    letto.nome ??= condiviso.nome;
+    letto.indirizzo ??= condiviso.indirizzo;
+    letto.tipo ??= condiviso.tipo;
+    letto.citta ??= scomponiIndirizzo(condiviso.indirizzo).citta;
+    letto.categoria ??= categoriaDaTesto(condiviso.tipo) ?? categoriaDaTesto(letto.nome);
+  }
   const p = punto(letto.lat, letto.lng);
 
   if (!letto.nome && !p) {
@@ -207,12 +220,20 @@ export async function daLink(url: unknown, deps: Dipendenze): Promise<Risposta> 
     }
   }
 
+  if (!p && candidati.length === 0 && letto.nome && letto.indirizzo) {
+    // Il locale sulla mappa non c'è, ma l'indirizzo sì: il posto va lì, con il nome del link.
+    await pausa(deps, 1100);
+    const r = await indirizzo(letto.indirizzo, letto.citta, deps);
+    note.push(...r.note);
+    if (r.trovato) candidati = [{ ...postoDalLink(letto), indirizzo: r.trovato.indirizzo, lat: r.trovato.lat, lng: r.trovato.lng }];
+  }
   if (!p && candidati.length === 0 && letto.nome) {
     // Il nome del link non c'è sulla mappa (locale nuovo, o registrato con un altro nome):
     // si cercano nella città i locali con parole del nome in comune, e in fondo si propone il posto così com'è nel link.
     const { simili, citta } = await similiNellaCitta(letto, deps, note);
     candidati = [...simili, postoDalLink(letto, citta)];
   }
+  if (letto.tipo) candidati = candidati.map((c) => (c.fonte === "link" ? { ...c, tipo: c.tipo ?? letto.tipo } : c));
 
   // La categoria letta dal link (es. Hotel_Review su TripAdvisor) vince su un "altro" generico.
   if (letto.categoria) {
@@ -250,17 +271,21 @@ async function similiNellaCitta(letto: Letto, deps: Dipendenze, note: string[]):
   }
 }
 
-/** Il posto come lo descrive il link: nome, città e categoria, senza un punto sulla mappa. */
+/** Il posto come lo descrive il link: nome, città (o indirizzo) e categoria, senza un punto sulla mappa. */
 function postoDalLink(letto: Letto, citta?: string): Candidato {
-  const dove = citta ?? letto.citta;
+  const dove = (letto.indirizzo ? formattaIndirizzo(scomponiIndirizzo(letto.indirizzo)) : undefined) ?? citta ?? letto.citta;
   const nome = letto.nome ?? "Posto dal link";
   return {
     id: `link:${letto.url}`,
     nome,
     indirizzo: dove,
     categoria: letto.categoria ?? "altro",
-    // Su Google Maps si ritrova cercandolo per nome
-    mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([nome, dove].filter(Boolean).join(", "))}`,
+    tipo: letto.tipo,
+    // Un link di Google Maps apre proprio quel posto; altrimenti lo si cerca per nome
+    mapsUrl:
+      letto.tipoLink === "google_maps"
+        ? letto.url
+        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([nome, dove].filter(Boolean).join(", "))}`,
     fonte: "link",
   };
 }
