@@ -114,7 +114,7 @@ async function menu(url: string): Promise<MenuLetto> {
 async function indirizzo(testo: string, citta?: string): Promise<RispostaIndirizzo> {
   if (modo === "demo") {
     await new Promise((ok) => setTimeout(ok, 300));
-    return { trovato: { indirizzo: citta && !testo.includes(citta) ? `${testo}, ${citta}` : testo, lat: 44.4949, lng: 11.3431 }, note: ["demo"] };
+    return { trovato: { indirizzo: citta && !testo.includes(citta) ? `${testo}, ${citta}` : testo, lat: 44.4949, lng: 11.3431, precisione: "civico" }, note: ["demo"] };
   }
   if (modo === "servizio") {
     let r: Response;

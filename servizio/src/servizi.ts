@@ -6,6 +6,7 @@ import { distanzaM } from "./luoghi/categorie.js";
 import { cercaGoogle, vicinoGoogle } from "./luoghi/google.js";
 import { cercaOsm, cercaParoleInZona, geocodificaOsm, trovaCitta, vicinoOsm } from "./luoghi/osm.js";
 import { normalizzaTesto, paroleDistintive, paroleInComune } from "./luoghi/parole.js";
+import { formattaIndirizzo, scomponiIndirizzo } from "./indirizzo.js";
 import { normalizza, type LinkNormalizzato } from "./normalizza.js";
 import type { Candidato, Dipendenze, Letto, Punto, Risposta } from "./tipi.js";
 
@@ -46,26 +47,60 @@ export async function cerca(testo: unknown, lat: unknown, lng: unknown, deps: Di
 
 export interface RispostaIndirizzo {
   /** Assente se l'indirizzo sulla mappa non si trova: si tiene quello scritto. */
-  trovato?: { indirizzo: string; lat: number; lng: number };
+  trovato?: {
+    indirizzo: string;
+    lat: number;
+    lng: number;
+    /** "via": il numero civico non c'è su OpenStreetMap, il punto è sulla via. */
+    precisione: "civico" | "via";
+  };
   note: string[];
 }
 
-/** POST /indirizzo { testo, citta? } — l'indirizzo scritto a mano diventa un punto sulla mappa. */
+/**
+ * POST /indirizzo { testo, citta? } — l'indirizzo scritto a mano diventa un punto sulla mappa.
+ * Si prova per campi (via e numero, CAP, città), poi senza CAP, poi la sola via, infine il testo libero:
+ * basta un pezzo che OpenStreetMap scrive diversamente (CAP, "RM", "Italia") per non trovare nulla.
+ */
 export async function indirizzo(testo: unknown, citta: unknown, deps: Dipendenze): Promise<RispostaIndirizzo> {
   if (typeof testo !== "string" || testo.trim().length < 3) throw new ErroreRichiesta("Scrivi l'indirizzo");
   const t = testo.trim();
+  const nota = typeof citta === "string" ? citta.trim() : "";
+  const parti = scomponiIndirizzo(t);
   // "Via Esempio 3" in un posto di Roma: la città la si aggiunge, se non l'hai scritta.
-  const c = typeof citta === "string" ? citta.trim() : "";
-  const query = c && !normalizzaTesto(t).includes(normalizzaTesto(c)) ? `${t}, ${c}` : t;
-  const note: string[] = [];
-  try {
-    const trovato = await geocodificaOsm(query, deps);
-    if (!trovato) note.push(`indirizzo non trovato: ${query}`);
-    return { trovato, note };
-  } catch (e) {
-    note.push(String(e));
-    return { note };
+  const luogo = parti.citta && parti.citta !== parti.via ? parti.citta : nota;
+  const conCitta = luogo && !normalizzaTesto(t).includes(normalizzaTesto(luogo)) ? `${t}, ${luogo}` : t;
+
+  const tentativi: Record<string, string>[] = [];
+  if (parti.via && luogo) {
+    const base = { city: luogo, ...(parti.paese ? { country: parti.paese } : {}) };
+    const strada = parti.civico ? `${parti.civico} ${parti.via}` : parti.via;
+    if (parti.cap) tentativi.push({ ...base, street: strada, postalcode: parti.cap });
+    tentativi.push({ ...base, street: strada });
   }
+  tentativi.push({ q: conCitta });
+  // Ultima prova: la sola via, se il numero civico su OpenStreetMap non c'è
+  if (parti.via && luogo && parti.civico) tentativi.push({ city: luogo, street: parti.via });
+
+  const note: string[] = [];
+  for (const [n, campi] of tentativi.entries()) {
+    if (n > 0) await pausa(deps, 1100); // Nominatim: non più di una richiesta al secondo
+    try {
+      const g = await geocodificaOsm(campi, deps);
+      if (!g) {
+        note.push(`non trovato: ${JSON.stringify(campi)}`);
+        continue;
+      }
+      // Senza il civico nel risultato, l'indirizzo da mostrare è quello scritto (in ordine), non quello della sola via.
+      const esatto = Boolean(g.civico) || !parti.civico;
+      const indirizzo = esatto ? g.indirizzo : formattaIndirizzo({ ...parti, citta: luogo || parti.citta }) ?? g.indirizzo;
+      return { trovato: { indirizzo, lat: g.lat, lng: g.lng, precisione: esatto ? "civico" : "via" }, note };
+    } catch (e) {
+      note.push(String(e));
+      return { note };
+    }
+  }
+  return { note };
 }
 
 /** POST /vicino { lat, lng, raggio? } — "Sono qui". */

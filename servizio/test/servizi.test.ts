@@ -279,22 +279,43 @@ describe("dentro l'app, nel browser", () => {
 });
 
 describe("indirizzo scritto a mano (/indirizzo)", () => {
-  const rotta: Rotta = {
+  // Dati di prova: una via inventata
+  const VIA = { road: "Via di Prova", postcode: "00195", city: "Roma", country_code: "it" };
+  const parametri = (c: { url: string }) => Object.fromEntries([...new URL(c.url).searchParams].filter(([k]) => ["q", "street", "city", "postalcode"].includes(k)));
+  const nominatim = (rispondi: (p: Record<string, string>) => unknown[]): Rotta => ({
     quando: inizia("https://nominatim.openstreetmap.org/search"),
-    risposta: () => json([{ lat: "41.8981", lon: "12.4558", display_name: "14, Via di Prova, Roma", address: { road: "Via di Prova", house_number: "14", postcode: "00165", city: "Roma", country_code: "it" } }]),
-  };
-
-  it("aggiunge la città se manca e restituisce il punto", async () => {
-    const f = fintoFetch([rotta]);
-    const r = await indirizzo("via di prova 14", "Roma", dipendenze(f.fn, { browser: true }));
-    expect(new URL(f.chiamate[0]!.url).searchParams.get("q")).toBe("via di prova 14, Roma");
-    expect(r.trovato).toEqual({ indirizzo: "Via di Prova 14, 00165 Roma", lat: 41.8981, lng: 12.4558 });
+    risposta: (url) => json(rispondi(parametri({ url }))),
   });
 
-  it("non ripete la città già scritta; se non trova nulla lo dice", async () => {
-    const f = fintoFetch([{ quando: inizia("https://nominatim.openstreetmap.org/search"), risposta: () => json([]) }]);
-    const r = await indirizzo("Via Inesistente 1, Roma", "Roma", dipendenze(f.fn, { browser: true }));
-    expect(new URL(f.chiamate[0]!.url).searchParams.get("q")).toBe("Via Inesistente 1, Roma");
+  it("cerca per campi: via e numero, CAP e città (anche copiato da TripAdvisor con \"Italia\" in fondo)", async () => {
+    const f = fintoFetch([nominatim(() => [{ lat: "41.9131", lon: "12.4561", address: { ...VIA, house_number: "31" } }])]);
+    const r = await indirizzo("Via di Prova 31, 00195 Roma Italia", "Roma", dipendenze(f.fn, { browser: true }));
+    expect(parametri(f.chiamate[0]!)).toEqual({ street: "31 Via di Prova", city: "Roma", postalcode: "00195" });
+    expect(r.trovato).toEqual({ indirizzo: "Via di Prova 31, 00195 Roma", lat: 41.9131, lng: 12.4561, precisione: "civico" });
+  });
+
+  it("aggiunge la città nota se manca", async () => {
+    const f = fintoFetch([nominatim(() => [{ lat: "41.9", lon: "12.4", address: { ...VIA, house_number: "14" } }])]);
+    await indirizzo("via di prova 14", "Roma", dipendenze(f.fn, { browser: true }));
+    expect(parametri(f.chiamate[0]!)).toEqual({ street: "14 via di prova", city: "Roma" });
+  });
+
+  it("se il numero civico non c'è, prova senza CAP, poi il testo libero, poi la sola via", async () => {
+    const f = fintoFetch([nominatim((p) => (p.street === "Via di Prova" ? [{ lat: "41.913", lon: "12.457", address: VIA }] : []))]);
+    const r = await indirizzo("Via di Prova 31, 00195 Roma", "Roma", dipendenze(f.fn, { browser: true }));
+    expect(f.chiamate.map(parametri)).toEqual([
+      { street: "31 Via di Prova", city: "Roma", postalcode: "00195" },
+      { street: "31 Via di Prova", city: "Roma" },
+      { q: "Via di Prova 31, 00195 Roma" },
+      { street: "Via di Prova", city: "Roma" },
+    ]);
+    expect(r.trovato).toEqual({ indirizzo: "Via di Prova 31, 00195 Roma", lat: 41.913, lng: 12.457, precisione: "via" });
+  });
+
+  it("se non trova nulla lo dice", async () => {
+    const f = fintoFetch([nominatim(() => [])]);
+    const r = await indirizzo("Vicolo Inesistente 1, Roma", "Roma", dipendenze(f.fn, { browser: true }));
     expect(r.trovato).toBeUndefined();
+    expect(f.chiamate).toHaveLength(3);
   });
 });

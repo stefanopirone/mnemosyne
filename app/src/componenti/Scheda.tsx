@@ -376,7 +376,12 @@ function CampoIndirizzo({ posto, aggiorna }: { posto: Posto; aggiorna: (m: Parti
           // Su Google Maps nome e indirizzo portano alla scheda del locale; un link Google già salvato resta
           mapsUrl: posto.placeId ? posto.mapsUrl : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${posto.nome}, ${indirizzo}`)}`,
         });
-        esito = senzaPunto ? "Trovato: ora è sulla mappa." : "Indirizzo aggiornato, anche sulla mappa.";
+        esito =
+          r.trovato.precisione === "via"
+            ? "Il numero civico sulla mappa non c'è: il punto è sulla via, non proprio al portone."
+            : senzaPunto
+              ? "Trovato: ora è sulla mappa."
+              : "Indirizzo aggiornato, anche sulla mappa.";
       } else {
         await aggiorna({ indirizzo: i.citta && !t.toLowerCase().includes(i.citta.toLowerCase()) ? `${t}, ${i.citta}` : t });
         esito = "Salvato, ma questo indirizzo sulla mappa non lo trovo: controlla via e numero.";

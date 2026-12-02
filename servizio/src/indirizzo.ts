@@ -46,6 +46,12 @@ export function scomponiIndirizzo(testo: string | undefined): IndirizzoScomposto
     const m = parti[iCapCitta]!.match(CAP_CITTA)!;
     out.cap = m[1];
     out.citta = m[2]!.trim();
+    // TripAdvisor: "00195 Roma Italia", senza virgola prima del paese
+    const paese = [...PAESI].find((x) => out.citta!.toLowerCase().endsWith(` ${x}`));
+    if (paese) {
+      if (!/^(italia|italy)$/i.test(paese)) out.paese = out.citta.slice(-paese.length);
+      out.citta = out.citta.slice(0, -paese.length - 1).replace(/\s+[A-Z]{2}$/, "").trim();
+    }
   } else {
     // Nominatim: "..., Bologna, Emilia-Romagna, 40126"
     const iCap = parti.findIndex((p) => /^\d{5}$/.test(p));

@@ -29,4 +29,9 @@ describe("indirizzi da fonti diverse", () => {
     expect(formattaIndirizzo({ citta: "Bologna" })).toBe("Bologna");
     expect(formattaIndirizzo({})).toBeUndefined();
   });
+
+  it("TripAdvisor: il paese senza virgola dopo la città", () => {
+    expect(scomponiIndirizzo("Via di Prova 31, 00195 Roma Italia")).toEqual({ via: "Via di Prova", civico: "31", cap: "00195", citta: "Roma" });
+    expect(scomponiIndirizzo("Rue de Test 4, 75004 Paris France")).toMatchObject({ cap: "75004", citta: "Paris", paese: "France" });
+  });
 });
