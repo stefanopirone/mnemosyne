@@ -6,6 +6,7 @@ const PERCORSI = {
   mappa: "M9 4 3 6.5v13L9 17l6 2.5 6-2.5V4l-6 2.5L9 4Z M9 4v13 M15 6.5v13",
   foto: "M4 8h3l1.5-2h7L17 8h3v11H4V8Z M12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z",
   cerca: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z M20 20l-4-4",
+  telefono: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2",
   esterno: "M14 4h6v6 M20 4l-9 9 M18 14v6H4V6h6",
   cestino: "M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13",
   chiudi: "M6 6l12 12 M18 6 6 18",

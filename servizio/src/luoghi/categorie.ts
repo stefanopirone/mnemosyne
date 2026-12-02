@@ -38,9 +38,47 @@ const ETICHETTE_OSM: Record<string, string> = {
   aquarium: "Acquario",
 };
 
+/** Cucine di OpenStreetMap: aggettivi [maschile, femminile] da accordare con il tipo di locale. */
+const CUCINE_AGGETTIVI: Record<string, [string, string]> = {
+  italian: ["italiano", "italiana"], regional: ["tipico", "tipica"], japanese: ["giapponese", "giapponese"], chinese: ["cinese", "cinese"],
+  indian: ["indiano", "indiana"], thai: ["thailandese", "thailandese"], korean: ["coreano", "coreana"], vietnamese: ["vietnamita", "vietnamita"],
+  mexican: ["messicano", "messicana"], greek: ["greco", "greca"], spanish: ["spagnolo", "spagnola"], french: ["francese", "francese"],
+  turkish: ["turco", "turca"], lebanese: ["libanese", "libanese"], american: ["americano", "americana"], peruvian: ["peruviano", "peruviana"],
+  ethiopian: ["etiope", "etiope"], moroccan: ["marocchino", "marocchina"], middle_eastern: ["mediorientale", "mediorientale"],
+  asian: ["asiatico", "asiatica"], mediterranean: ["mediterraneo", "mediterranea"], international: ["internazionale", "internazionale"],
+  vegan: ["vegano", "vegana"], vegetarian: ["vegetariano", "vegetariana"], georgian: ["georgiano", "georgiana"], brazilian: ["brasiliano", "brasiliana"],
+  argentinian: ["argentino", "argentina"], german: ["tedesco", "tedesca"], hawaiian: ["hawaiano", "hawaiana"], roman: ["romano", "romana"],
+};
+/** Cucine che sono piatti: si accodano ("Ristorante giapponese, sushi, ramen"). */
+const CUCINE_PIATTI: Record<string, string> = {
+  pizza: "pizza", sushi: "sushi", ramen: "ramen", seafood: "pesce", fish: "pesce", burger: "hamburger", kebab: "kebab", steak_house: "carne",
+  grill: "griglia", barbecue: "barbecue", sandwich: "panini", pasta: "pasta", noodle: "noodle", piadina: "piadina", crepe: "crêpe",
+  tapas: "tapas", chicken: "pollo", fish_and_chips: "fish and chips", poke: "poke", dim_sum: "dim sum", bagel: "bagel", donut: "ciambelle",
+  cake: "torte", coffee_shop: "caffetteria", tea: "tè", bubble_tea: "bubble tea", gelato: "gelato", ice_cream: "gelato", arrosticini: "arrosticini",
+};
+
+/** "Ristorante", e con il tag cuisine "Ristorante giapponese, sushi". */
 export function etichettaOsm(tag: Record<string, string | undefined>): string | undefined {
   const t = tag.amenity ?? tag.shop ?? tag.tourism;
-  return t ? ETICHETTE_OSM[t] : undefined;
+  let base = t ? ETICHETTE_OSM[t] : undefined;
+  if (!base) return undefined;
+  const cucine = (tag.cuisine ?? "").toLowerCase().split(/[;,]/).map((c) => c.trim()).filter(Boolean);
+  let piatti = [...new Set(cucine.map((c) => CUCINE_PIATTI[c]).filter((x): x is string => Boolean(x)))];
+  if (base === "Ristorante" && piatti[0] === "pizza") {
+    base = "Pizzeria";
+    piatti = piatti.slice(1);
+  }
+  const femminile = /a$/.test(base);
+  const aggettivo = cucine.map((c) => CUCINE_AGGETTIVI[c]).find(Boolean)?.[femminile ? 1 : 0];
+  return [aggettivo ? `${base} ${aggettivo}` : base, ...piatti.slice(0, 2)].join(", ");
+}
+
+/** Telefono e sito dai tag di OpenStreetMap (phone, website o contact:*). */
+export function contattiOsm(tag: Record<string, string | undefined>): { telefono?: string; sito?: string } {
+  const telefono = (tag.phone ?? tag["contact:phone"])?.split(";")[0]?.trim();
+  let sito = (tag.website ?? tag["contact:website"])?.split(";")[0]?.trim();
+  if (sito && !/^https?:\/\//i.test(sito)) sito = `https://${sito}`;
+  return { ...(telefono ? { telefono } : {}), ...(sito ? { sito } : {}) };
 }
 
 /** Distanza in metri (formula dell'emisenoverso: precisa a pochi metri a queste scale). */

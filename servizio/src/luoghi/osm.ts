@@ -1,7 +1,7 @@
 import { chiama, jsonSicuro } from "../http.js";
 import type { Candidato, Dipendenze, Punto } from "../tipi.js";
 import { formattaIndirizzo } from "../indirizzo.js";
-import { categoriaDaTagOsm, distanzaM, etichettaOsm } from "./categorie.js";
+import { categoriaDaTagOsm, contattiOsm, distanzaM, etichettaOsm } from "./categorie.js";
 
 /**
  * Ripiego gratuito su OpenStreetMap quando manca la chiave Google.
@@ -22,6 +22,8 @@ interface RisultatoNominatim {
   osm_type?: string;
   osm_id?: number;
   address?: Record<string, string | undefined>;
+  /** Con extratags=1: cuisine, phone, website… */
+  extratags?: Record<string, string | undefined> | null;
 }
 
 /** Indirizzo nella forma "Via Irnerio 39a, 40126 Bologna" dai dettagli di Nominatim. */
@@ -40,7 +42,7 @@ function indirizzoNominatim(x: RisultatoNominatim): string | undefined {
 }
 
 export async function cercaOsm(testo: string, deps: Dipendenze, vicinoA?: Punto): Promise<Candidato[]> {
-  const q = new URLSearchParams({ q: testo, format: "jsonv2", limit: "5", addressdetails: "1", "accept-language": "it" });
+  const q = new URLSearchParams({ q: testo, format: "jsonv2", limit: "5", addressdetails: "1", extratags: "1", "accept-language": "it" });
   if (vicinoA) {
     const d = 0.2;
     q.set("viewbox", `${vicinoA.lng - d},${vicinoA.lat + d},${vicinoA.lng + d},${vicinoA.lat - d}`);
@@ -52,7 +54,7 @@ export async function cercaOsm(testo: string, deps: Dipendenze, vicinoA?: Punto)
     const lat = Number(x.lat);
     const lng = Number(x.lon);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return [];
-    const tag = x.category && x.type ? { [x.category]: x.type } : {};
+    const tag = { ...(x.extratags ?? {}), ...(x.category && x.type ? { [x.category]: x.type } : {}) };
     return [{
       id: `osm:${x.osm_type ?? "x"}/${x.osm_id ?? `${lat},${lng}`}`,
       nome: x.name || x.display_name?.split(",")[0] || testo,
@@ -63,6 +65,7 @@ export async function cercaOsm(testo: string, deps: Dipendenze, vicinoA?: Punto)
       tipo: etichettaOsm(tag),
       mapsUrl: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
       distanzaM: vicinoA ? distanzaM(vicinoA, { lat, lng }) : undefined,
+      ...contattiOsm(tag),
       fonte: "osm" as const,
     }];
   });
@@ -119,6 +122,7 @@ export async function vicinoOsm(p: Punto, raggioM: number, deps: Dipendenze): Pr
         tipo: etichettaOsm(t),
         mapsUrl: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
         distanzaM: distanzaM(p, { lat, lng }),
+        ...contattiOsm(t),
         fonte: "osm" as const,
       }];
     })
@@ -182,6 +186,7 @@ export async function cercaParoleInZona(parole: string[], zona: Zona, deps: Dipe
       categoria: categoriaDaTagOsm(t),
       tipo: etichettaOsm(t),
       mapsUrl: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
+      ...contattiOsm(t),
       fonte: "osm" as const,
     }];
   });

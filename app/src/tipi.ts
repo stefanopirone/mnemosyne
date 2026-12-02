@@ -26,6 +26,9 @@ export interface Posto {
   commento: string;
   /** 1-5, facoltativo. */
   voto?: number;
+  /** Dai dati della mappa (OpenStreetMap), quando ci sono. */
+  telefono?: string;
+  sito?: string;
   /** Il cuore: i posti da ritrovare per primi. */
   preferito?: boolean;
   /** Data della visita, AAAA-MM-GG. */
@@ -89,6 +92,8 @@ export interface Candidato {
   tipo?: string;
   mapsUrl?: string;
   distanzaM?: number;
+  telefono?: string;
+  sito?: string;
   fonte: "google" | "osm" | "link";
 }
 

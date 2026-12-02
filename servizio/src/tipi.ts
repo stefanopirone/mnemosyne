@@ -18,6 +18,9 @@ export interface Candidato {
   mapsUrl?: string;
   /** Distanza in metri dal punto di ricerca, quando c'è. */
   distanzaM?: number;
+  telefono?: string;
+  /** Il sito del locale. */
+  sito?: string;
   fonte: "google" | "osm" | "link";
 }
 

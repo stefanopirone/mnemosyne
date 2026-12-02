@@ -199,6 +199,11 @@ h1 { font: 600 34px/1.1 var(--serif); letter-spacing: -0.01em; margin: 8px 0 0; 
 .linguetta-scelta select { appearance: none; -webkit-appearance: none; border: 0; background: var(--cat); color: #fff; font-size: 13px; font-weight: 600; height: 28px; padding: 0 28px 0 12px; border-radius: 8px; }
 .linguetta-scelta::after { content: ""; position: absolute; right: 11px; top: 11px; width: 6px; height: 6px; border-right: 1.8px solid #fff; border-bottom: 1.8px solid #fff; transform: rotate(45deg); pointer-events: none; }
 .tipo { margin-left: 10px; font-size: 14px; color: var(--inchiostro-2); }
+/* Tipo di posto o cucina, accanto alla categoria: si scrive direttamente */
+.riga-categoria { display: flex; align-items: center; }
+.tipo-posto { margin-left: 10px; flex: 1; min-width: 0; height: 32px; border: 0; border-bottom: 1px dashed transparent; background: none; font-size: 15px; color: var(--inchiostro-2); padding: 0 2px; }
+.tipo-posto:placeholder-shown { border-bottom-color: var(--riga-forte); }
+.tipo-posto:focus { outline: none; border-bottom: 1px solid var(--inchiostro-2); color: var(--inchiostro); }
 .nome-posto { display: block; width: 100%; border: 0; border-bottom: 1px solid transparent; background: none; font: 600 28px/1.2 var(--serif); padding: 8px 0 4px; margin: 0; letter-spacing: -0.01em; }
 .nome-posto:focus { outline: none; border-bottom-color: var(--inchiostro); }
 .indirizzo { margin: 0; color: var(--inchiostro-2); font-size: 15px; }

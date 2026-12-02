@@ -164,17 +164,25 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
       )}
 
       <section class="intestazione">
-        <label class="linguetta-scelta" data-cat={posto.categoria}>
-          <span class="sr-only">Categoria</span>
-          <select value={posto.categoria} onChange={(e) => aggiorna({ categoria: e.currentTarget.value as Categoria })}>
-            {CATEGORIE.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nome}
-              </option>
-            ))}
-          </select>
-        </label>
-        {posto.tipo && <span class="tipo">{posto.tipo}</span>}
+        <div class="riga-categoria">
+          <label class="linguetta-scelta" data-cat={posto.categoria}>
+            <span class="sr-only">Categoria</span>
+            <select value={posto.categoria} onChange={(e) => aggiorna({ categoria: e.currentTarget.value as Categoria })}>
+              {CATEGORIE.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nome}
+                </option>
+              ))}
+            </select>
+          </label>
+          <input
+            class="tipo-posto"
+            value={posto.tipo ?? ""}
+            placeholder="Che tipo? Es. giapponese"
+            aria-label="Tipo di posto o di cucina"
+            onChange={(e) => void aggiorna({ tipo: e.currentTarget.value.trim() || undefined })}
+          />
+        </div>
         <input
           class="nome-posto"
           value={posto.nome}
@@ -194,6 +202,16 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
               rel="noopener noreferrer"
             >
               <Icona nome="esterno" dim={18} /> Apri in Maps
+            </a>
+          )}
+          {posto.sito && (
+            <a class="secondario" href={posto.sito} target="_blank" rel="noopener noreferrer">
+              <Icona nome="esterno" dim={18} /> Sito
+            </a>
+          )}
+          {posto.telefono && (
+            <a class="secondario" href={`tel:${posto.telefono.replace(/[^\d+]/g, "")}`}>
+              <Icona nome="telefono" dim={18} /> Chiama
             </a>
           )}
           {posto.link && (

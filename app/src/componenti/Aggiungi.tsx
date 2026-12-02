@@ -114,6 +114,8 @@ export function Aggiungi({ modo, desiderato, onCambiaModo, onIndietro, onScelto 
       tipo: c.tipo,
       placeId: c.fonte === "google" ? c.id : undefined,
       mapsUrl: c.mapsUrl,
+      telefono: c.telefono,
+      sito: c.sito,
       // Un link da cui non si ricava il posto (un post, un articolo) per i posti da provare è la fonte.
       link: desiderato && linkInSospeso ? undefined : linkUsato.current,
       fonte: desiderato ? linkInSospeso : undefined,
