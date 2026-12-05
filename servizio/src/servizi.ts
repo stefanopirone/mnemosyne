@@ -2,6 +2,7 @@ import { leggiUrlMaps } from "./fonti/maps.js";
 import { leggiAirbnb, leggiBooking, leggiRicercaGoogle, leggiTheFork, leggiTripAdvisor } from "./fonti/siti.js";
 import { leggiWeb } from "./fonti/web.js";
 import { leggiTestoCondiviso } from "./fonti/condiviso.js";
+import { leggiAnnuncioAirbnb, leggiAnteprima } from "./fonti/anteprima.js";
 import { seguiRedirect } from "./http.js";
 import { categoriaDaTesto, distanzaM } from "./luoghi/categorie.js";
 import { cercaGoogle, vicinoGoogle } from "./luoghi/google.js";
@@ -193,8 +194,24 @@ export async function daLink(url: unknown, deps: Dipendenze, testo?: unknown): P
     letto.categoria ??= categoriaDaTesto(condiviso.tipo) ?? categoriaDaTesto(letto.nome);
   }
   // Un annuncio Airbnb sulla mappa non c'è (e l'indirizzo esatto Airbnb lo dà solo a chi prenota):
-  // nome e zona li scrive chi lo salva.
-  if (letto.tipoLink === "airbnb") return { candidati: [], letto, note };
+  // nome e zona si leggono dall'anteprima della pagina, quando si può; chi salva li conferma o li scrive.
+  if (letto.tipoLink === "airbnb") {
+    if (deps.config.anteprime) {
+      try {
+        const a = await leggiAnteprima(letto.urlFinale ?? letto.url, deps);
+        const annuncio = a && leggiAnnuncioAirbnb(a);
+        if (annuncio) {
+          letto.nome ??= annuncio.nome;
+          letto.zona = annuncio.zona;
+          letto.dettagli = annuncio.dettagli;
+        }
+        note.push(annuncio ? `anteprima Airbnb: ${JSON.stringify(annuncio)}` : "anteprima Airbnb vuota");
+      } catch (e) {
+        note.push(String(e));
+      }
+    }
+    return { candidati: [], letto, note };
+  }
   const p = punto(letto.lat, letto.lng);
 
   if (!letto.nome && !p) {

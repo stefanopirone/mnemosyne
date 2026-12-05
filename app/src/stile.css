@@ -182,6 +182,7 @@ h1 { font: 600 34px/1.1 var(--serif); letter-spacing: -0.01em; margin: 8px 0 0; 
 .completa-annuncio .aiuto { margin: 0; }
 .completa-annuncio label { display: grid; gap: 6px; }
 .completa-annuncio input { height: 48px; border: 1px solid var(--riga-forte); border-radius: 10px; padding: 0 12px; font-size: 16px; background: var(--cartoncino); color: var(--inchiostro); }
+.dettagli-annuncio { margin: 0; color: var(--inchiostro-2); }
 .date-dal-link { margin: 0; font-weight: 600; color: var(--inchiostro); }
 .completa-annuncio .primario { justify-self: start; }
 .candidato .linguetta { border-radius: 6px; height: 21px; font-size: 12px; margin-top: 6px; }

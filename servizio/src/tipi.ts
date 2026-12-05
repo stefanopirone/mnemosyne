@@ -37,6 +37,9 @@ export interface Letto {
   categoria?: Categoria;
   /** Es. "Ristorante giapponese", dal testo condiviso insieme al link. */
   tipo?: string;
+  /** Airbnb: la zona mostrata nell'annuncio e un riassunto (tipo, stanze, voto). */
+  zona?: string;
+  dettagli?: string;
   /** Date del soggiorno scritte nel link (Airbnb, Booking), AAAA-MM-GG. */
   arrivo?: string;
   partenza?: string;
@@ -61,6 +64,11 @@ export interface Config {
    * Niente header personalizzati (farebbero fallire le richieste ad altri siti) e niente redirect da seguire.
    */
   browser?: boolean;
+  /**
+   * Per le pagine che non si leggono (Airbnb) usa l'anteprima di Microlink (servizio esterno,
+   * 50 richieste al giorno senza chiave): il link passa da lì.
+   */
+  anteprime?: boolean;
 }
 
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;

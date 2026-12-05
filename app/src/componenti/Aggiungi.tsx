@@ -175,6 +175,7 @@ export function Aggiungi({ modo, desiderato, testoIniziale, onCambiaModo, onIndi
       categoria: l.categoria ?? "dormire",
       tipo: l.tipo ?? "Airbnb",
       link,
+      nota: l.dettagli,
       stato: desiderato ? "desiderato" : undefined,
       ...dateDalLink(l, desiderato),
       ...posizione,
@@ -342,10 +343,14 @@ export function Aggiungi({ modo, desiderato, testoIniziale, onCambiaModo, onIndi
 /** Il link Airbnb non dice né il nome dell'annuncio né dove si trova: due campi, e le date se c'erano. */
 function CompletaAnnuncio({ letto, onSalva }: { letto: Letto; onSalva: (nome: string, dove: string) => void }) {
   const [nome, setNome] = useState(letto.nome ?? "");
-  const [dove, setDove] = useState("");
+  const [dove, setDove] = useState(letto.zona ?? "");
   const date = formattaPeriodo(letto.arrivo, letto.partenza);
+  const letta = Boolean(letto.zona || letto.dettagli);
   const primo = useRef<HTMLInputElement>(null);
-  useEffect(() => primo.current?.focus(), []);
+  // Con nome e zona già letti non serve aprire la tastiera
+  useEffect(() => {
+    if (!letto.nome) primo.current?.focus();
+  }, []);
   return (
     <form
       class="completa-annuncio"
@@ -355,10 +360,18 @@ function CompletaAnnuncio({ letto, onSalva }: { letto: Letto; onSalva: (nome: st
       }}
     >
       <h2 class="titolo-risultati">Un alloggio Airbnb</h2>
-      <p class="aiuto">
-        Il link di Airbnb non contiene il nome dell'annuncio né il posto, e l'indirizzo esatto Airbnb lo dà solo a chi prenota: scrivi
-        un nome e la zona. Il link resta nella scheda.
-      </p>
+      {letta ? (
+        <p class="aiuto">
+          Dall'annuncio ho letto nome e zona: controlla e salva. L'indirizzo esatto Airbnb lo dà solo a chi prenota, quindi sulla mappa
+          il posto va nella zona. Il link resta nella scheda.
+        </p>
+      ) : (
+        <p class="aiuto">
+          Non sono riuscito a leggere l'annuncio: scrivi un nome e la zona (città o quartiere). L'indirizzo esatto Airbnb lo dà solo a chi
+          prenota. Il link resta nella scheda.
+        </p>
+      )}
+      {letto.dettagli && <p class="dettagli-annuncio">{letto.dettagli}</p>}
       {date && <p class="date-dal-link">Date nel link: {date}</p>}
       <label>
         <span class="etichetta">Nome</span>

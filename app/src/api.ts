@@ -28,6 +28,9 @@ export interface RispostaCandidati {
     categoria?: Candidato["categoria"];
     tipoLink?: string;
     tipo?: string;
+    /** Airbnb: zona dell'annuncio e riassunto (tipo, stanze, voto). */
+    zona?: string;
+    dettagli?: string;
     /** Date del soggiorno scritte nel link (Airbnb, Booking). */
     arrivo?: string;
     partenza?: string;
@@ -39,7 +42,8 @@ export class ErroreServizio extends Error {}
 
 const NIENTE_RETE = "Niente connessione. Puoi aggiungere il posto a mano e sistemarlo dopo.";
 
-const depsDirette: Dipendenze = { fetch: (u, init) => fetch(u, init), config: { browser: true } };
+// anteprime: gli annunci Airbnb si leggono dall'anteprima di Microlink (il link passa da lì)
+const depsDirette: Dipendenze = { fetch: (u, init) => fetch(u, init), config: { browser: true, anteprime: true } };
 
 async function diretto(percorso: string, c: Record<string, unknown>): Promise<RispostaCandidati> {
   try {
