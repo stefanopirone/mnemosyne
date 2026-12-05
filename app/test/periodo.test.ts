@@ -11,9 +11,9 @@ describe("date del soggiorno", () => {
     expect(formattaPeriodo("2026-12-08", undefined)).toBe("8 dicembre 2026");
     expect(formattaPeriodo(undefined, "2026-12-13")).toBe("fino al 13 dicembre 2026");
   });
-  it("vissuti: dalla visita alla partenza; da provare: le date previste", () => {
+  it("vissuti: dalla visita alla partenza; da provare: nessuna data", () => {
     expect(quandoPosto({ visitatoIl: "2026-12-08", soggiorno: { partenza: "2026-12-13" } })).toBe("8–13 dicembre 2026");
-    expect(quandoPosto({ stato: "desiderato", soggiorno: { arrivo: "2026-12-08", partenza: "2026-12-13" } })).toBe("8–13 dicembre 2026");
+    expect(quandoPosto({ stato: "desiderato", soggiorno: { arrivo: "2026-12-08", partenza: "2026-12-13" } })).toBeUndefined();
     expect(quandoPosto({ stato: "desiderato", visitatoIl: "2026-01-01" })).toBeUndefined();
   });
 });

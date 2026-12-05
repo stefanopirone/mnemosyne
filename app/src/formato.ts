@@ -44,13 +44,9 @@ export function formattaPeriodo(dal: string | undefined, al: string | undefined)
   return `${a.getDate()}–${b.getDate()} ${MESE_ANNO.format(b)}`;
 }
 
-/** Quando: per i posti vissuti la visita (e la partenza), per quelli da provare le date previste. */
+/** Quando ci siete stati: la visita, e per i posti dove dormire fino alla partenza. I posti da provare non hanno date. */
 export function quandoPosto(p: { stato?: string; visitatoIl?: string; soggiorno?: { arrivo?: string; partenza?: string } }): string | undefined {
-  return p.stato === "desiderato"
-    ? p.soggiorno?.arrivo || p.soggiorno?.partenza
-      ? formattaPeriodo(p.soggiorno.arrivo, p.soggiorno.partenza)
-      : undefined
-    : formattaPeriodo(p.visitatoIl, p.soggiorno?.partenza);
+  return p.stato === "desiderato" ? undefined : formattaPeriodo(p.visitatoIl, p.soggiorno?.partenza);
 }
 
 /** Una zona scritta a mano ("Trastevere, Roma"): quello che non è la città, quando la via non c'è. */

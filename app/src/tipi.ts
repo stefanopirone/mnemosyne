@@ -27,8 +27,8 @@ export interface Posto {
   /** 1-5, facoltativo. */
   voto?: number;
   /**
-   * Date del soggiorno, AAAA-MM-GG (dai link Airbnb e Booking, o scritte a mano).
-   * Per i posti vissuti l'arrivo è visitatoIl; qui conta la partenza.
+   * Solo per i posti dove siete stati: la partenza (AAAA-MM-GG), dal link Airbnb o Booking o scritta a mano.
+   * L'arrivo è visitatoIl.
    */
   soggiorno?: { arrivo?: string; partenza?: string };
   /** Dai dati della mappa (OpenStreetMap), quando ci sono. */

@@ -96,8 +96,7 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
   const desiderato = posto.stato === "desiderato";
 
   const ciSiamoStati = async () => {
-    const arrivo = posto.soggiorno?.arrivo;
-    setPosto(await segnaVisitato(id, arrivo && arrivo <= oggi() ? arrivo : oggi()));
+    setPosto(await segnaVisitato(id, oggi()));
     onCambiato();
     setNuovo(true);
     window.scrollTo(0, 0);
@@ -225,28 +224,6 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
 
       {desiderato ? (
         <>
-      {(posto.categoria === "dormire" || posto.soggiorno) && (
-        <section class="dettagli">
-          <label class="riga-dettaglio">
-            <span class="etichetta">Arrivo</span>
-            <input
-              type="date"
-              value={posto.soggiorno?.arrivo ?? ""}
-              onChange={(e) => aggiorna({ soggiorno: { ...posto.soggiorno, arrivo: e.currentTarget.value || undefined } })}
-            />
-          </label>
-          <label class="riga-dettaglio">
-            <span class="etichetta">Partenza</span>
-            <input
-              type="date"
-              value={posto.soggiorno?.partenza ?? ""}
-              min={posto.soggiorno?.arrivo}
-              onChange={(e) => aggiorna({ soggiorno: { ...posto.soggiorno, partenza: e.currentTarget.value || undefined } })}
-            />
-          </label>
-        </section>
-      )}
-
       <TestoAutosalvato
         postoId={id}
         campo="nota"
@@ -280,11 +257,7 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
       <button class="primario ci-siamo-stati" onClick={ciSiamoStati}>
         <Icona nome="qui" /> Ci siamo stati
       </button>
-      <p class="aiuto centrato">
-        Passa tra i posti dove siete stati,{" "}
-        {posto.soggiorno?.arrivo && posto.soggiorno.arrivo <= oggi() ? "con la data di arrivo" : "con la data di oggi"}: lì aggiungete foto,
-        menu e voto.
-      </p>
+      <p class="aiuto centrato">Passa tra i posti dove siete stati, con la data di oggi: lì aggiungete foto, menu e voto.</p>
 
         </>
       ) : (

@@ -39,12 +39,13 @@ type Stato =
 
 type Letto = NonNullable<RispostaCandidati["letto"]>;
 
-/** Date del soggiorno lette dal link, nella forma del posto: per i vissuti l'arrivo è la data della visita. */
+/**
+ * Date del soggiorno lette dal link, solo per i posti dove siete stati (l'arrivo è la data della visita).
+ * Per i posti da provare le date nel link sono solo quelle della ricerca su Airbnb o Booking: non servono.
+ */
 function dateDalLink(l: Letto | undefined, desiderato: boolean): Partial<Posto> {
-  if (!l?.arrivo && !l?.partenza) return {};
-  return desiderato
-    ? { soggiorno: { arrivo: l.arrivo, partenza: l.partenza } }
-    : { visitatoIl: l.arrivo, soggiorno: { partenza: l.partenza } };
+  if (desiderato || (!l?.arrivo && !l?.partenza)) return {};
+  return { visitatoIl: l.arrivo, soggiorno: { partenza: l.partenza } };
 }
 
 /** Il campo è su una riga: gli a capo (nome, indirizzo, link condivisi da Maps) diventano " · ", che il servizio sa dividere. */
@@ -301,7 +302,11 @@ export function Aggiungi({ modo, desiderato, testoIniziale, onCambiaModo, onIndi
           </div>
         )}
         {stato.fase === "completa" && (
-          <CompletaAnnuncio letto={stato.letto} onSalva={(nome, dove) => salvaAnnuncio(stato.letto, stato.link, nome, dove)} />
+          <CompletaAnnuncio
+            letto={stato.letto}
+            conDate={!desiderato}
+            onSalva={(nome, dove) => salvaAnnuncio(stato.letto, stato.link, nome, dove)}
+          />
         )}
         {stato.fase === "risultati" && (
           <>
@@ -341,10 +346,10 @@ export function Aggiungi({ modo, desiderato, testoIniziale, onCambiaModo, onIndi
 }
 
 /** Il link Airbnb non dice né il nome dell'annuncio né dove si trova: due campi, e le date se c'erano. */
-function CompletaAnnuncio({ letto, onSalva }: { letto: Letto; onSalva: (nome: string, dove: string) => void }) {
+function CompletaAnnuncio({ letto, conDate, onSalva }: { letto: Letto; conDate: boolean; onSalva: (nome: string, dove: string) => void }) {
   const [nome, setNome] = useState(letto.nome ?? "");
   const [dove, setDove] = useState(letto.zona ?? "");
-  const date = formattaPeriodo(letto.arrivo, letto.partenza);
+  const date = conDate ? formattaPeriodo(letto.arrivo, letto.partenza) : undefined;
   const letta = Boolean(letto.zona || letto.dettagli);
   const primo = useRef<HTMLInputElement>(null);
   // Con nome e zona già letti non serve aprire la tastiera
@@ -372,7 +377,7 @@ function CompletaAnnuncio({ letto, onSalva }: { letto: Letto; onSalva: (nome: st
         </p>
       )}
       {letto.dettagli && <p class="dettagli-annuncio">{letto.dettagli}</p>}
-      {date && <p class="date-dal-link">Date nel link: {date}</p>}
+      {date && <p class="date-dal-link">Soggiorno: {date}</p>}
       <label>
         <span class="etichetta">Nome</span>
         <input ref={primo} value={nome} onInput={(e) => setNome(e.currentTarget.value)} placeholder="Es. Loft a Trastevere" autocomplete="off" />
