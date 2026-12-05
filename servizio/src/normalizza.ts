@@ -26,6 +26,8 @@ export function hostBase(u: URL): string {
 
 const TRACCIAMENTO = /^(utm_.*|fbclid|gclid|igsh|igshid|mibextid|mc_cid|mc_eid|_hsenc|_hsmi|si|aid|label|sid)$/i;
 
+const AIRBNB_UTILI = new Set(["check_in", "check_out", "adults", "children", "infants", "pets"]);
+
 export function isGoogleMaps(u: URL): boolean {
   const h = hostBase(u);
   if (h === "maps.app.goo.gl") return true;
@@ -56,6 +58,11 @@ export function normalizza(input: string): LinkNormalizzato {
   for (const k of [...u.searchParams.keys()]) if (TRACCIAMENTO.test(k)) u.searchParams.delete(k);
   if (/^tripadvisor\.[a-z.]+$/.test(h)) return { tipo: "tripadvisor", url: u.toString(), serveRedirect: false };
   if (h === "booking.com") return { tipo: "booking", url: u.toString(), serveRedirect: false };
+  if (/^airbnb\.[a-z.]+$/.test(h) || h === "abnb.me") {
+    // Dei parametri di Airbnb restano solo date e ospiti; il resto è tracciamento della condivisione.
+    for (const k of [...u.searchParams.keys()]) if (!AIRBNB_UTILI.has(k)) u.searchParams.delete(k);
+    return { tipo: "airbnb", url: u.toString(), serveRedirect: h === "abnb.me" || u.pathname.startsWith("/slink") };
+  }
   if (/^(thefork|lafourchette)\.[a-z.]+$/.test(h)) return { tipo: "thefork", url: u.toString(), serveRedirect: false };
   return { tipo: "web", url: u.toString(), serveRedirect: false };
 }

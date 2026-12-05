@@ -13,7 +13,7 @@ export interface Condiviso {
 }
 
 const URL_RE = /(https?:\/\/|www\.)[^\s<>"']+/gi;
-const RUMORE = /★|⭐|\brecensioni\b|\breviews?\b|^\(?\d+([.,]\d+)?\)?$|^\d[.,]\d\b|google maps$/i;
+const RUMORE = /★|⭐|\brecensioni\b|\breviews?\b|^\(?\d+([.,]\d+)?\)?$|^\d[.,]\d\b|google maps$|\bairbnb\b|booking\.com/i;
 const TIPO = /^(ristorante|pizzeria|trattoria|osteria|hostaria|bar|caff[eè]|pub|bistrot|enoteca|gelateria|pasticceria|panetteria|forno|braceria|sushi|steakhouse|birreria|cocktail bar|wine bar|hotel|albergo|b&b|bed and breakfast|ostello|agriturismo|residence|museo|parco|galleria|teatro|spiaggia|cantina)\b/i;
 
 const sembraIndirizzo = (s: string) => {

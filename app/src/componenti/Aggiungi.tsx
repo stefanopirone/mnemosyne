@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { api, eLinkBreve, inDemo, modo as modoRicerca, primoLink, sembraLink } from "../api";
-import { creaPosto, segnaVisitato, trovaPerPlaceId } from "../archivio";
-import { oggi } from "../formato";
+import { api, eLinkBreve, inDemo, modo as modoRicerca, primoLink, sembraLink, type RispostaCandidati } from "../api";
+import { aggiornaPosto, creaPosto, segnaVisitato, trovaPerPlaceId } from "../archivio";
+import { formattaPeriodo, oggi } from "../formato";
 import { formattaDistanza, posizione, raggioPer, type Posizione } from "../geo";
 import type { Candidato, Posto } from "../tipi";
 import { Icona } from "./Icona";
@@ -33,7 +33,19 @@ type Stato =
   | { fase: "attesa" }
   | { fase: "carico"; messaggio: string }
   | { fase: "risultati"; candidati: Candidato[]; suggerimento?: string }
-  | { fase: "errore"; messaggio: string };
+  | { fase: "errore"; messaggio: string }
+  /** Un link da cui il posto non si ricava né si cerca (Airbnb): nome e zona li scrive chi salva. */
+  | { fase: "completa"; letto: NonNullable<RispostaCandidati["letto"]>; link: string };
+
+type Letto = NonNullable<RispostaCandidati["letto"]>;
+
+/** Date del soggiorno lette dal link, nella forma del posto: per i vissuti l'arrivo è la data della visita. */
+function dateDalLink(l: Letto | undefined, desiderato: boolean): Partial<Posto> {
+  if (!l?.arrivo && !l?.partenza) return {};
+  return desiderato
+    ? { soggiorno: { arrivo: l.arrivo, partenza: l.partenza } }
+    : { visitatoIl: l.arrivo, soggiorno: { partenza: l.partenza } };
+}
 
 /** Il campo è su una riga: gli a capo (nome, indirizzo, link condivisi da Maps) diventano " · ", che il servizio sa dividere. */
 const suUnaRiga = (t: string) => t.trim().split(/\s*\n+\s*/).join(" · ");
@@ -45,6 +57,7 @@ export function Aggiungi({ modo, desiderato, testoIniziale, onCambiaModo, onIndi
   const [erroreCampo, setErroreCampo] = useState<string>();
   const campo = useRef<HTMLInputElement>(null);
   const linkUsato = useRef<string>();
+  const lettoUsato = useRef<Letto>();
   /** Link da cui non si è ricavato il posto: resta da salvare nella scheda del posto che si sceglierà cercando per nome. */
   const [linkInSospeso, setLinkInSospeso] = useState<string>();
 
@@ -63,6 +76,7 @@ export function Aggiungi({ modo, desiderato, testoIniziale, onCambiaModo, onIndi
 
   useEffect(() => {
     linkUsato.current = undefined;
+    lettoUsato.current = undefined;
     setLinkInSospeso(undefined);
     setStato({ fase: "attesa" });
     if (modo === "qui") void cercaQui();
@@ -83,6 +97,11 @@ export function Aggiungi({ modo, desiderato, testoIniziale, onCambiaModo, onIndi
     try {
       // Con il link va anche il resto del testo: condividendo da Google Maps ci sono nome e indirizzo
       const r = link ? await api.link(link, t !== link ? t : undefined) : await api.cerca(t);
+      lettoUsato.current = r.letto;
+      if (link && r.letto?.tipoLink === "airbnb") {
+        setStato({ fase: "completa", letto: r.letto, link: r.letto.url ?? link });
+        return;
+      }
       if (link && r.candidati.length === 0) {
         // Dal link non si ricava il posto: lo si tiene da parte e si chiede il nome.
         setLinkInSospeso(link);
@@ -129,10 +148,38 @@ export function Aggiungi({ modo, desiderato, testoIniziale, onCambiaModo, onIndi
       link: desiderato && linkInSospeso ? undefined : linkUsato.current,
       fonte: desiderato ? linkInSospeso : undefined,
       stato: desiderato ? "desiderato" : undefined,
-      // "Sono qui" vuol dire oggi; un posto aggiunto dopo ha la data da scegliere.
+      // "Sono qui" vuol dire oggi; un posto aggiunto dopo ha la data da scegliere (o quella del link).
       visitatoIl: modo === "qui" && !desiderato ? oggi() : undefined,
+      ...(modo === "nome" ? dateDalLink(lettoUsato.current, desiderato) : {}),
     });
     onScelto(posto);
+  };
+
+  /** Annuncio Airbnb: nome e zona scritti a mano; la zona, se si trova, mette il posto sulla mappa. */
+  const salvaAnnuncio = async (l: Letto, link: string, nome: string, dove: string) => {
+    setStato({ fase: "carico", messaggio: dove ? "Cerco la zona sulla mappa…" : "Salvo…" });
+    let posizione: Partial<Posto> = {};
+    let avviso: string | undefined;
+    if (dove) {
+      posizione = { indirizzo: dove, mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dove)}` };
+      try {
+        const r = await api.indirizzo(dove);
+        if (r.trovato) posizione = { ...posizione, lat: r.trovato.lat, lng: r.trovato.lng };
+        else avviso = "La zona sulla mappa non la trovo: il posto è salvato senza punto. Puoi correggere l'indirizzo qui sotto.";
+      } catch {
+        avviso = "Salvato senza punto sulla mappa: non riesco a cercare la zona adesso.";
+      }
+    }
+    const posto = await creaPosto({
+      nome: nome || "Alloggio Airbnb",
+      categoria: l.categoria ?? "dormire",
+      tipo: l.tipo ?? "Airbnb",
+      link,
+      stato: desiderato ? "desiderato" : undefined,
+      ...dateDalLink(l, desiderato),
+      ...posizione,
+    });
+    onScelto(posto, avviso);
   };
 
   const aMano = async () => {
@@ -141,7 +188,7 @@ export function Aggiungi({ modo, desiderato, testoIniziale, onCambiaModo, onIndi
     const nome = !t || sembraLink(t) ? "Posto senza nome" : t;
     const posto = await creaPosto({
       nome,
-      categoria: "altro",
+      categoria: lettoUsato.current?.categoria ?? "altro",
       // Senza posizione, "Apri in Maps" lo cerca per nome
       mapsUrl: modo !== "qui" && nome !== "Posto senza nome" ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(nome)}` : undefined,
       link: desiderato ? undefined : link,
@@ -150,6 +197,7 @@ export function Aggiungi({ modo, desiderato, testoIniziale, onCambiaModo, onIndi
       lat: modo === "qui" ? qui?.lat : undefined,
       lng: modo === "qui" ? qui?.lng : undefined,
       visitatoIl: modo === "qui" && !desiderato ? oggi() : undefined,
+      ...(modo === "nome" ? dateDalLink(lettoUsato.current, desiderato) : {}),
     });
     onScelto(posto);
   };
@@ -217,8 +265,8 @@ export function Aggiungi({ modo, desiderato, testoIniziale, onCambiaModo, onIndi
           ) : (
             <p id="aiuto-campo" class="aiuto">
               {modoRicerca === "diretto"
-                ? "Funzionano i link di Google Maps, TripAdvisor, Booking e TheFork."
-                : "Vanno bene i link di Google Maps, TripAdvisor, Booking, TheFork o il sito della struttura."}
+                ? "Funzionano i link di Google Maps, TripAdvisor, Booking, Airbnb e TheFork."
+                : "Vanno bene i link di Google Maps, TripAdvisor, Booking, Airbnb, TheFork o il sito della struttura."}
             </p>
           )}
         </form>
@@ -250,6 +298,9 @@ export function Aggiungi({ modo, desiderato, testoIniziale, onCambiaModo, onIndi
               )}
             </div>
           </div>
+        )}
+        {stato.fase === "completa" && (
+          <CompletaAnnuncio letto={stato.letto} onSalva={(nome, dove) => salvaAnnuncio(stato.letto, stato.link, nome, dove)} />
         )}
         {stato.fase === "risultati" && (
           <>
@@ -285,5 +336,41 @@ export function Aggiungi({ modo, desiderato, testoIniziale, onCambiaModo, onIndi
       </section>
       {inDemo && <p class="demo">Modalità dimostrativa: i posti proposti sono inventati.</p>}
     </div>
+  );
+}
+
+/** Il link Airbnb non dice né il nome dell'annuncio né dove si trova: due campi, e le date se c'erano. */
+function CompletaAnnuncio({ letto, onSalva }: { letto: Letto; onSalva: (nome: string, dove: string) => void }) {
+  const [nome, setNome] = useState(letto.nome ?? "");
+  const [dove, setDove] = useState("");
+  const date = formattaPeriodo(letto.arrivo, letto.partenza);
+  const primo = useRef<HTMLInputElement>(null);
+  useEffect(() => primo.current?.focus(), []);
+  return (
+    <form
+      class="completa-annuncio"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSalva(nome.trim(), dove.trim());
+      }}
+    >
+      <h2 class="titolo-risultati">Un alloggio Airbnb</h2>
+      <p class="aiuto">
+        Il link di Airbnb non contiene il nome dell'annuncio né il posto, e l'indirizzo esatto Airbnb lo dà solo a chi prenota: scrivi
+        un nome e la zona. Il link resta nella scheda.
+      </p>
+      {date && <p class="date-dal-link">Date nel link: {date}</p>}
+      <label>
+        <span class="etichetta">Nome</span>
+        <input ref={primo} value={nome} onInput={(e) => setNome(e.currentTarget.value)} placeholder="Es. Loft a Trastevere" autocomplete="off" />
+      </label>
+      <label>
+        <span class="etichetta">Dove</span>
+        <input value={dove} onInput={(e) => setDove(e.currentTarget.value)} placeholder="Città o zona, es. Trastevere, Roma" autocomplete="off" enterKeyHint="done" />
+      </label>
+      <button class="primario" type="submit">
+        Salva
+      </button>
+    </form>
   );
 }

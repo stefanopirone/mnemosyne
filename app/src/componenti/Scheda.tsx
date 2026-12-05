@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { aggiornaPosto, aggiungiFoto, eliminaFoto, eliminaPosto, leggiPosto, segnaVisitato } from "../archivio";
 import { preparaFoto } from "../foto";
-import { formattaData, oggi } from "../formato";
+import { formattaData, oggi, zona } from "../formato";
 import { CATEGORIE, type Categoria, type Posto } from "../tipi";
 import { Icona } from "./Icona";
 import { Carosello, Visore } from "./Carosello";
@@ -96,7 +96,8 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
   const desiderato = posto.stato === "desiderato";
 
   const ciSiamoStati = async () => {
-    setPosto(await segnaVisitato(id, oggi()));
+    const arrivo = posto.soggiorno?.arrivo;
+    setPosto(await segnaVisitato(id, arrivo && arrivo <= oggi() ? arrivo : oggi()));
     onCambiato();
     setNuovo(true);
     window.scrollTo(0, 0);
@@ -224,12 +225,38 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
 
       {desiderato ? (
         <>
+      {(posto.categoria === "dormire" || posto.soggiorno) && (
+        <section class="dettagli">
+          <label class="riga-dettaglio">
+            <span class="etichetta">Arrivo</span>
+            <input
+              type="date"
+              value={posto.soggiorno?.arrivo ?? ""}
+              onChange={(e) => aggiorna({ soggiorno: { ...posto.soggiorno, arrivo: e.currentTarget.value || undefined } })}
+            />
+          </label>
+          <label class="riga-dettaglio">
+            <span class="etichetta">Partenza</span>
+            <input
+              type="date"
+              value={posto.soggiorno?.partenza ?? ""}
+              min={posto.soggiorno?.arrivo}
+              onChange={(e) => aggiorna({ soggiorno: { ...posto.soggiorno, partenza: e.currentTarget.value || undefined } })}
+            />
+          </label>
+        </section>
+      )}
+
       <TestoAutosalvato
         postoId={id}
         campo="nota"
         iniziale={posto.nota ?? ""}
         etichetta="Perché ci volete andare"
-        placeholder="Il piatto da provare, chi ve l'ha consigliato, quando andarci."
+        placeholder={
+          posto.categoria === "dormire"
+            ? "Perché vi piace, chi ve l'ha consigliato, cosa c'è da vedere vicino."
+            : "Il piatto da provare, chi ve l'ha consigliato, quando andarci."
+        }
         righe={4}
         onSalvato={(p) => {
           setPosto(p);
@@ -253,7 +280,11 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
       <button class="primario ci-siamo-stati" onClick={ciSiamoStati}>
         <Icona nome="qui" /> Ci siamo stati
       </button>
-      <p class="aiuto centrato">Passa tra i posti dove siete stati, con la data di oggi: lì aggiungete foto, menu e voto.</p>
+      <p class="aiuto centrato">
+        Passa tra i posti dove siete stati,{" "}
+        {posto.soggiorno?.arrivo && posto.soggiorno.arrivo <= oggi() ? "con la data di arrivo" : "con la data di oggi"}: lì aggiungete foto,
+        menu e voto.
+      </p>
 
         </>
       ) : (
@@ -264,7 +295,7 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
           <VotoScelta categoria={posto.categoria} voto={posto.voto} onCambia={(voto) => aggiorna({ voto })} />
         </div>
         <label class="riga-dettaglio">
-          <span class="etichetta">Ci siete stati</span>
+          <span class="etichetta">{posto.categoria === "dormire" ? "Arrivo" : "Ci siete stati"}</span>
           <input
             type="date"
             value={posto.visitatoIl ?? ""}
@@ -272,6 +303,17 @@ export function Scheda({ id, avviso, onIndietro, onCambiato }: Props) {
             onChange={(e) => aggiorna({ visitatoIl: e.currentTarget.value || undefined })}
           />
         </label>
+        {posto.categoria === "dormire" && (
+          <label class="riga-dettaglio">
+            <span class="etichetta">Partenza</span>
+            <input
+              type="date"
+              value={posto.soggiorno?.partenza ?? ""}
+              min={posto.visitatoIl}
+              onChange={(e) => aggiorna({ soggiorno: { ...posto.soggiorno, partenza: e.currentTarget.value || undefined } })}
+            />
+          </label>
+        )}
       </section>
 
       {(posto.categoria === "cibo" || posto.menu) && (
@@ -349,14 +391,17 @@ function Indirizzo({ testo }: { testo: string }) {
   return (
     <p class="indirizzo" title={testo}>
       {i.citta && <strong class="citta">{i.citta}</strong>}
-      {(i.via || i.cap) && (
-        <span class="via">
-          {[[i.via, i.civico].filter(Boolean).join(" "), i.cap].filter(Boolean).join(", ")}
-        </span>
+      {i.via || i.cap ? (
+        <span class="via">{[[i.via, i.civico].filter(Boolean).join(" "), i.cap].filter(Boolean).join(", ")}</span>
+      ) : (
+        // Una zona scritta a mano ("Trastevere, Roma"): quello che non è la città
+        zona(testo) && <span class="via">{zona(testo)}</span>
       )}
     </p>
   );
 }
+
+
 
 type StatoIndirizzo = { fase: "vista"; esito?: string } | { fase: "modifica" } | { fase: "cerco" };
 

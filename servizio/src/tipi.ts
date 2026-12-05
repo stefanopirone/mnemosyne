@@ -37,9 +37,12 @@ export interface Letto {
   categoria?: Categoria;
   /** Es. "Ristorante giapponese", dal testo condiviso insieme al link. */
   tipo?: string;
+  /** Date del soggiorno scritte nel link (Airbnb, Booking), AAAA-MM-GG. */
+  arrivo?: string;
+  partenza?: string;
 }
 
-export type TipoLink = "google_maps" | "google_ricerca" | "tripadvisor" | "booking" | "thefork" | "web";
+export type TipoLink = "google_maps" | "google_ricerca" | "tripadvisor" | "booking" | "airbnb" | "thefork" | "web";
 
 export interface Risposta {
   candidati: Candidato[];

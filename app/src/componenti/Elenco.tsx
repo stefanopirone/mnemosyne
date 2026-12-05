@@ -1,5 +1,5 @@
 import { useMemo, useState } from "preact/hooks";
-import { formattaData, localita, via } from "../formato";
+import { localita, quandoPosto, via, zona } from "../formato";
 import { porzioni } from "../menu";
 import { distanzaM, formattaDistanza, posizione, type Posizione } from "../geo";
 import { corrisponde, elencoCitta, ordina, paroleRicerca, stessaCitta, vociTrovate, type Ordine } from "../ricerca";
@@ -255,8 +255,8 @@ interface PropsVoce {
 function VoceElenco({ p, cercate, qui, onApri, onPreferito }: PropsVoce) {
   const daProvare = desiderato(p);
   const citta = localita(p.indirizzo);
-  const strada = via(p.indirizzo);
-  const data = formattaData(p.visitatoIl);
+  const strada = via(p.indirizzo) ?? zona(p.indirizzo);
+  const data = quandoPosto(p);
   const distanza = qui && p.lat !== undefined && p.lng !== undefined ? formattaDistanza(distanzaM(qui, { lat: p.lat, lng: p.lng })) : undefined;
   const presi = p.menu?.voci.filter((v) => porzioni(v) > 0) ?? [];
   const trovate = vociTrovate(p, cercate);

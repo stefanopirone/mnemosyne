@@ -1,5 +1,5 @@
 import { leggiUrlMaps } from "./fonti/maps.js";
-import { leggiBooking, leggiRicercaGoogle, leggiTheFork, leggiTripAdvisor } from "./fonti/siti.js";
+import { leggiAirbnb, leggiBooking, leggiRicercaGoogle, leggiTheFork, leggiTripAdvisor } from "./fonti/siti.js";
 import { leggiWeb } from "./fonti/web.js";
 import { leggiTestoCondiviso } from "./fonti/condiviso.js";
 import { seguiRedirect } from "./http.js";
@@ -164,6 +164,8 @@ export async function leggiLink(url: string, deps: Dipendenze, note: string[]): 
       return { ...base, ...leggiTripAdvisor(n.url) };
     case "booking":
       return { ...base, ...leggiBooking(n.url) };
+    case "airbnb":
+      return { ...base, ...leggiAirbnb(n.url) };
     case "thefork":
       return { ...base, ...leggiTheFork(n.url) };
     default: {
@@ -190,6 +192,9 @@ export async function daLink(url: unknown, deps: Dipendenze, testo?: unknown): P
     letto.citta ??= scomponiIndirizzo(condiviso.indirizzo).citta;
     letto.categoria ??= categoriaDaTesto(condiviso.tipo) ?? categoriaDaTesto(letto.nome);
   }
+  // Un annuncio Airbnb sulla mappa non c'è (e l'indirizzo esatto Airbnb lo dà solo a chi prenota):
+  // nome e zona li scrive chi lo salva.
+  if (letto.tipoLink === "airbnb") return { candidati: [], letto, note };
   const p = punto(letto.lat, letto.lng);
 
   if (!letto.nome && !p) {

@@ -5,7 +5,17 @@ import type { Categoria, Letto } from "../tipi.js";
  * ma il nome del posto (e su TripAdvisor anche la città) è scritto nell'URL.
  */
 
-const slugInTesto = (s: string) => decodeURIComponent(s).replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+const PICCOLE = new Set(["di", "da", "del", "dello", "della", "dei", "degli", "delle", "dell", "al", "alla", "e", "in", "con", "sul", "sulla"]);
+
+/** "palazzo-di-prova" → "Palazzo di Prova"; i nomi già con le maiuscole (TripAdvisor) restano come sono. */
+const slugInTesto = (s: string) => {
+  const t = decodeURIComponent(s).replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  if (t !== t.toLowerCase()) return t;
+  return t
+    .split(" ")
+    .map((w, i) => (i > 0 && PICCOLE.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(" ");
+};
 
 const TIPI_TRIPADVISOR: Record<string, Categoria> = {
   Restaurant_Review: "cibo",
@@ -33,10 +43,33 @@ export function leggiTripAdvisor(url: string): Omit<Letto, "tipoLink" | "url"> {
 }
 
 /** Es. /hotel/it/hotel-esempio-bologna.it.html */
+const dataIso = (s: string | null | undefined) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) ? s : undefined);
+const dueCifre = (n: string | null) => (n ? n.padStart(2, "0") : "");
+
+/** Es. /hotel/it/palazzo-esempio.it.html?checkin=2026-12-08&checkout=2026-12-13 */
 export function leggiBooking(url: string): Omit<Letto, "tipoLink" | "url"> {
-  const m = new URL(url).pathname.match(/\/hotel\/[a-z]{2}\/([^/.]+)/i);
-  return m ? { nome: slugInTesto(m[1]!), categoria: "dormire" } : {};
+  const u = new URL(url);
+  const q = u.searchParams;
+  // Booking scrive le date in due modi: checkin=AAAA-MM-GG oppure checkin_year/_month/_monthday
+  const data = (k: string) =>
+    dataIso(q.get(k)) ?? dataIso(q.get(`${k}_year`) && `${q.get(`${k}_year`)}-${dueCifre(q.get(`${k}_month`))}-${dueCifre(q.get(`${k}_monthday`))}`);
+  const date = { arrivo: data("checkin"), partenza: data("checkout") };
+  const m = u.pathname.match(/\/hotel\/[a-z]{2}\/([^/.]+)/i);
+  return { ...(m ? { nome: slugInTesto(m[1]!) } : {}), categoria: "dormire", ...togliVuoti(date) };
 }
+
+/**
+ * Es. airbnb.it/rooms/670859292300877481?check_in=2026-12-08&check_out=2026-12-13
+ * Nell'indirizzo non c'è né il nome dell'annuncio né il luogo, e la pagina dal telefono non si legge:
+ * restano la categoria e le date.
+ */
+export function leggiAirbnb(url: string): Omit<Letto, "tipoLink" | "url"> {
+  const q = new URL(url).searchParams;
+  return { categoria: "dormire", tipo: "Airbnb", ...togliVuoti({ arrivo: dataIso(q.get("check_in")), partenza: dataIso(q.get("check_out")) }) };
+}
+
+const togliVuoti = <T extends Record<string, unknown>>(o: T): Partial<T> =>
+  Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
 
 /** Es. /ristorante/osteria-dell-esempio-r123456 */
 export function leggiTheFork(url: string): Omit<Letto, "tipoLink" | "url"> {

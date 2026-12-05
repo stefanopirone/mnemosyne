@@ -82,8 +82,8 @@ describe("nomi dagli URL di TripAdvisor, Booking, TheFork", () => {
 
   it("Booking e TheFork", async () => {
     const { leggiBooking, leggiTheFork } = await import("../src/fonti/siti.js");
-    expect(leggiBooking("https://www.booking.com/hotel/it/hotel-esempio-bologna.it.html")).toEqual({ nome: "hotel esempio bologna", categoria: "dormire" });
-    expect(leggiTheFork("https://www.thefork.it/ristorante/osteria-dell-esempio-r123456")).toEqual({ nome: "osteria dell esempio", categoria: "cibo" });
+    expect(leggiBooking("https://www.booking.com/hotel/it/hotel-esempio-bologna.it.html")).toEqual({ nome: "Hotel Esempio Bologna", categoria: "dormire" });
+    expect(leggiTheFork("https://www.thefork.it/ristorante/osteria-dell-esempio-r123456")).toEqual({ nome: "Osteria dell Esempio", categoria: "cibo" });
   });
 
   it("nome dal titolo di un sito", async () => {

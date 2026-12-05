@@ -21,7 +21,17 @@ export const modo: "demo" | "servizio" | "diretto" = inDemo ? "demo" : SERVIZIO 
 
 export interface RispostaCandidati {
   candidati: Candidato[];
-  letto?: { nome?: string; categoria?: Candidato["categoria"]; tipoLink?: string };
+  /** Solo per i link: cosa si è capito dal link. */
+  letto?: {
+    url?: string;
+    nome?: string;
+    categoria?: Candidato["categoria"];
+    tipoLink?: string;
+    tipo?: string;
+    /** Date del soggiorno scritte nel link (Airbnb, Booking). */
+    arrivo?: string;
+    partenza?: string;
+  };
   note: string[];
 }
 
